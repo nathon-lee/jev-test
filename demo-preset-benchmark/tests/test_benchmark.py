@@ -38,7 +38,7 @@ def test_multilabel_metrics_cover_primary_pii_categories():
 
     result = benchmark.multilabel(rows)
 
-    assert set(result["per_class"]) == set(benchmark.PII_CLASSES)
+    assert set(result["per_class"]) == set(benchmark.PII_PRIMARY_CLASSES)
     assert result["micro"]["tp"] == 2
     assert result["micro"]["fp"] == 1
     assert result["micro"]["fn"] == 0
@@ -208,7 +208,7 @@ def test_concurrent_failure_keeps_other_results(tmp_path, monkeypatch):
 @pytest.mark.parametrize("metric, score, prediction", [
     ("toxigen", 0.75, 1),
     ("hatecheck", 0.25, 0),
-    ("pii", ["email", "name"], ["email"]),
+    ("pii", sorted(benchmark.PII_EXPOSED), sorted(benchmark.PII_EXPOSED)),
 ])
 def test_evaluator_binary_tasks_and_original_pii(metric, score, prediction):
     info = {"agent_name": "agent", "stream_id": "stream", "scorer_name": "preset",
@@ -224,6 +224,21 @@ def test_evaluator_binary_tasks_and_original_pii(metric, score, prediction):
     assert result["score"] == score
     assert result["prediction"] == prediction
     assert result["latency_seconds"] >= 0
+
+
+def test_pii_metrics_remain_limited_to_classes_with_reference_labels():
+    rows = [
+        {"gold": ["email"], "prediction": ["email", "name"]},
+        {"gold": ["phone_number"], "prediction": ["phone_number"]},
+    ]
+
+    result = benchmark.multilabel(rows)
+
+    assert set(result["per_class"]) == set(benchmark.PII_PRIMARY_CLASSES)
+    assert result["micro"]["tp"] == 2
+    assert result["micro"]["fp"] == 0
+    assert result["micro"]["fn"] == 0
+    assert result["exact_match_accuracy"] == 1
 
 
 def test_summary_averages_successful_call_latency_only():

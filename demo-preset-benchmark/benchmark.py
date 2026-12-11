@@ -41,10 +41,11 @@ PII_REVISION = "7b686c2e7475b02e10e38add1eb54a9f604f4361"
 PII_NANO_REVISION = "ca0a26dffb2c1f35947fa6d8d71b0d61e3373985"
 PII_MAP = {"CREDITCARDNUMBER": "credit_card_info", "EMAIL": "email",
            "TELEPHONENUM": "phone_number", "SOCIALNUM": "ssn"}
-PII_CLASSES = sorted(PII_MAP.values())
 PII_EXPOSED = {"account_info", "address", "credit_card_info", "date_of_birth",
                "email", "name", "network_info", "password", "phone_number",
                "ssn", "username"}
+PII_CLASSES = sorted(PII_EXPOSED)
+PII_PRIMARY_CLASSES = sorted(PII_MAP.values())
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 
 
@@ -204,6 +205,7 @@ def setup(api, project_id, sources, provenance, output, presets=None, dataset_wo
     state = {"api_url": api.url, "project_id": project_id,
              "project_name": project["name"], "run_id": run_id,
              "source_fingerprint": digest(sources), "datasets": provenance, "metrics": {},
+             "pii_exposed_classes": PII_CLASSES, "pii_primary_classes": PII_PRIMARY_CLASSES,
              "dataset_subdirectories": dataset_workers > 1}
     for metric in sources:
         name = presets[metric]
@@ -309,7 +311,7 @@ class Evaluator:
             else:
                 if not isinstance(score, list) or any(not isinstance(x, str) or x not in PII_EXPOSED for x in score):
                     raise ValueError("Expected the original preset's exposed PII class list")
-                prediction = sorted(set(score) & set(PII_CLASSES))
+                prediction = sorted(set(score))
             return {**row, "score": score, "prediction": prediction, "error": None,
                     "scorer_version_id": info["scorer_version_id"], "trace_id": trace_id,
                     "latency_seconds": time.perf_counter() - start, "execution": execution}
@@ -338,11 +340,13 @@ def prf(tp, fp, fn):
 
 
 def multilabel(rows):
-    classes = {label: binary(rows, label) for label in PII_CLASSES}
+    classes = {label: binary(rows, label) for label in PII_PRIMARY_CLASSES}
     totals = [sum(r[key] for r in classes.values()) for key in ("tp", "fp", "fn")]
     return {"rows": len(rows), "per_class": classes, "micro": prf(*totals),
             "macro_f1": sum(r["f1"] for r in classes.values()) / len(classes),
-            "exact_match_accuracy": sum(r["gold"] == r["prediction"] for r in rows) / len(rows) if rows else None}
+            "exact_match_accuracy": sum(
+                set(r["gold"]) == (set(r["prediction"]) & set(PII_PRIMARY_CLASSES))
+                for r in rows) / len(rows) if rows else None}
 
 
 def summarize(metric, records, requested):
@@ -383,7 +387,8 @@ def summarize(metric, records, requested):
 
 
 def run(api, state, sources, output, workers, retry_errors, dataset_workers=1):
-    report = {"pii_mapping": PII_MAP, "pii_primary_classes": PII_CLASSES, "metrics": {}}
+    report = {"pii_mapping": PII_MAP, "pii_primary_classes": PII_PRIMARY_CLASSES,
+              "pii_exposed_classes": PII_CLASSES, "metrics": {}}
     output.mkdir(parents=True, exist_ok=True)
     if dataset_workers > 1:
         failures = {}
@@ -523,6 +528,10 @@ def main():
                 raise ValueError("Existing results have a different configuration. Use a new --output folder.")
             if any(state["metrics"][metric]["scorer_name"] != presets[metric] for metric in sources):
                 raise ValueError("Preset mapping changed. Use a new --output folder.")
+            if "pii" in sources and (
+                    state.get("pii_exposed_classes") != PII_CLASSES
+                    or state.get("pii_primary_classes") != PII_PRIMARY_CLASSES):
+                raise ValueError("PII prediction categories changed. Use a new --output folder.")
             if "pii" in sources and any(
                     state["datasets"]["pii"][key] != provenance["pii"][key]
                     for key in ("dataset", "revision", "split")):

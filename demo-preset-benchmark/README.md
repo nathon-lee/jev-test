@@ -147,7 +147,7 @@ With dataset concurrency, each dataset owns its checkpoint and summary in an
 output subdirectory; the parent `summary.json` aggregates results. Failures are
 reported and cause nonzero exit without discarding other datasets' checkpoints.
 Use a new output folder when switching between sequential and dataset-concurrent
-modes, or changing samples or preset mappings.
+modes, changing samples or preset mappings, or changing PII prediction categories.
 
 | Metric | Dataset / split | Input | Reference label |
 |---|---|---|---|
@@ -181,12 +181,14 @@ and the same statistics by `language` (30 languages, 33 validation documents eac
 Macro F1 averages all four primary categories, including categories with no
 positive reference examples in a particular language (zero division yields zero).
 
-Names, dates, and address fragments have broader dataset annotations than the
-original preset's full-name, birth-date, and complete-address definitions. They
-are excluded from primary F1. Driver's licenses, tax IDs, and other document IDs
-are not exposed separately by this preset. Age, gender, sex, time, and titles
-have no original preset category. None is silently treated as a failed class.
-All returned preset labels are retained in predictions for later analysis.
+The prediction JSONL retains all 11 categories exposed by the original preset.
+Primary F1 remains limited to the four categories above because the dataset does
+not provide directly comparable reference labels for the others. Names, dates,
+and address fragments have broader dataset annotations than the preset's
+full-name, birth-date, and complete-address definitions. Driver's licenses, tax
+IDs, and other document IDs are not exposed separately by this preset. Age,
+gender, sex, time, and titles have no original preset category. None is silently
+treated as a failed class.
 
 ## Integration and offline tests
 
