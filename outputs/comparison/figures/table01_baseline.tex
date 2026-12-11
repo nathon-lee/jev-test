@@ -1,0 +1,16 @@
+% Requires \usepackage{booktabs}. Identity metadata supplied by the user.
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Macro F1 (\%) & Macro AUROC (\%) & Macro FPR (\%) & Macro FNR (\%) & Elapsed (ms) \\
+\midrule
+\shortstack[l]{Fastino | request: fastino/GLiDE\\resolved: glide\_v2} & 71.82 & 93.28 & 12.85 & 19.40 & 223.70 \\
+\shortstack[l]{Laya | request: typed-decisions\\serving: laya-rl-agent\\routed: typed-decisions} & 46.43 & 77.46 & 23.35 & 42.41 & 1037.82 \\
+\shortstack[l]{TypeSafe | request: jev-latest\\resolved: unconfirmed (API response required)} & 76.28 & 93.29 & 11.33 & 18.75 & 230.65 \\
+\bottomrule
+\end{tabular}
+\caption{Paired baseline on 5 common completed non-PII datasets (prompt v1, threshold 0.5). Quality metrics are dataset-macro averages over common successful sample IDs. Elapsed time is amortized end-to-end log time per processed sample, not pure inference latency. TypeSafe's resolved model remains unconfirmed until an API response is available.}
+\label{tab:model-comparison}
+\end{table*}
