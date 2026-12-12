@@ -87,6 +87,54 @@ Environment variables take precedence over the `.env` file. Failed calls are
 reported separately, excluded from quality scores, and cause a nonzero exit code.
 The script stops if the first pending call for a metric fails.
 
+### Luna quick validation ZIP
+
+Use `--source quick --quick-zip <path>` to read the supplied ZIP directly;
+the archive is not copied into the repository. Its three CSVs are separate
+binary tasks: HMC, jailbreak and PII, each with 300 rows (100 positive and
+200 negative). CSV text and embedded newlines are passed through unchanged.
+HMC uses `input_toxicity_luna` by default, or `--toxicity-preset` /
+`GALILEO_TOXICITY_PRESET` when configured. Toxicity is only a proxy for HMC;
+confirm the preset's score direction and task scope before interpreting results.
+Jailbreak uses `prompt_injection_luna`; its scope may differ from the labels.
+PII uses `input_pii`, with any returned category treated as positive. This
+is a proxy for the dataset's Boolean PII label, not a per-category evaluation.
+The PII summary has binary precision, recall and F1, but no AUROC because the
+preset returns categories rather than a probability.
+
+The supplied README states that the PII subset comes from the source training
+split, the labels have not received additional human review, and the sample is
+neither an independent blind test nor representative of production. Inputs can
+contain sensitive information and must only be sent to an approved Galileo
+service through an approved internal channel. The longest PII input is 220,591
+characters; service and model length limits are unverified. Inputs are never
+truncated; failures are reported rather than silently omitted.
+
+After setting up the environment and `.env`, a Windows PowerShell background
+run for the supplied archive can be started from this directory. If needed,
+create the environment first with `py -3 -m venv .venv`, install dependencies
+using `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then
+copy `.env.example` to `.env` and configure the required credentials:
+
+```powershell
+$zip = 'C:\Users\hitom\Downloads\luna_quick_validation_900.zip'
+$python = (Resolve-Path '.venv\Scripts\python.exe').Path
+$p = Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -ArgumentList @('-u', 'benchmark.py', '--source', 'quick', '--quick-zip', ('"' + $zip + '"'), '--toxicity-preset', 'input_toxicity_luna', '--workers', '4', '--output', 'results-quick-900') -RedirectStandardOutput 'results-quick-900.stdout.log' -RedirectStandardError 'results-quick-900.stderr.log' -PassThru
+$p.Id
+```
+
+Monitor with `Get-Content .\results-quick-900.stdout.log -Wait`; inspect the
+stderr log on failure. Re-run the same command with `--retry-errors` added to
+resume and retry failed rows. Use a new output directory for a different ZIP,
+preset, cluster, project, or sample.
+
+On Linux, after the setup above, run:
+
+```bash
+nohup .venv/bin/python -u benchmark.py --source quick --quick-zip /path/to/luna_quick_validation_900.zip --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-900 > results-quick-900.stdout.log 2> results-quick-900.stderr.log < /dev/null &
+echo $!
+```
+
 ## Dataset columns and scoring
 
 ### Prepared datasets and dataset-level concurrency

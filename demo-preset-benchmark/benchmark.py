@@ -23,6 +23,7 @@ import ssl
 import threading
 import time
 import uuid
+import zipfile
 
 from dotenv import load_dotenv
 import httpx
@@ -47,6 +48,8 @@ PII_EXPOSED = {"account_info", "address", "credit_card_info", "date_of_birth",
 PII_CLASSES = sorted(PII_EXPOSED)
 PII_PRIMARY_CLASSES = sorted(PII_MAP.values())
 RETRYABLE = {408, 429, 500, 502, 503, 504}
+QUICK_FILES = {"hmc": "hmc_quick_300.csv", "pi": "jailbreak_quick_300.csv",
+               "pii_binary": "pii_quick_300.csv"}
 
 
 def save(path, value):
@@ -198,6 +201,35 @@ def load_prepared(directory, datasets, presets, limit=None):
     return sources, provenance, mapping
 
 
+def load_quick(archive, hmc_preset):
+    if not hmc_preset or hmc_preset.startswith("YOUR_"):
+        raise ValueError("The quick dataset requires a configured HMC/toxicity preset")
+    sources, provenance = {}, {}
+    csv.field_size_limit(2_147_483_647)
+    with zipfile.ZipFile(archive) as bundle:
+        for metric, filename in QUICK_FILES.items():
+            content = bundle.read(filename)
+            rows = []
+            with io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                if reader.fieldnames != ["input", "label"]:
+                    raise ValueError(f"{filename}: required columns are input,label")
+                for index, row in enumerate(reader):
+                    if (None in row or row["input"] is None or not row["input"]
+                            or row["label"] not in ("0", "1")):
+                        raise ValueError(f"{filename}: invalid CSV record {index + 2}")
+                    rows.append({"index": index, "source_index": index,
+                                 "input": row["input"], "gold": int(row["label"])})
+            if len(rows) != 300 or Counter(row["gold"] for row in rows) != {0: 200, 1: 100}:
+                raise ValueError(f"{filename}: expected 300 records (200 negative, 100 positive)")
+            sources[metric] = rows
+            provenance[metric] = {"archive": str(archive.resolve()), "file": filename,
+                                  "file_sha256": hashlib.sha256(content).hexdigest(),
+                                  "total_rows": len(rows)}
+    return sources, provenance, {"hmc": hmc_preset, "pi": PRESETS["pi"],
+                                 "pii_binary": PRESETS["pii"]}
+
+
 def setup(api, project_id, sources, provenance, output, presets=None, dataset_workers=1):
     presets = PRESETS if presets is None else presets
     project = api.request("GET", f"/projects/{project_id}")
@@ -219,10 +251,11 @@ def setup(api, project_id, sources, provenance, output, presets=None, dataset_wo
             raise ValueError(f"{name} is not a versioned SLM preset")
         agent = f"public-benchmark-{metric}-{run_id}"
         stream = api.request("POST", f"/projects/{project_id}/log_streams", {"name": agent})
+        is_pii = metric in ("pii", "pii_binary")
         config = {"scorer_id": scorer["id"], "scorer_version_id": scorer["default_version_id"],
-                  "scorer_label": name, "operator": "any" if metric == "pii" else "gte",
+                  "scorer_label": name, "operator": "any" if is_pii else "gte",
                   "timeout_ms": 60000}
-        if metric != "pii":
+        if not is_pii:
             config["threshold"] = 0.5
         control = api.request("PUT", "/agent-control/api/v1/controls", {
             "name": agent, "data": {"enabled": True, "execution": "server",
@@ -302,7 +335,7 @@ class Evaluator:
             if result.get("error") or meta.get("error_message") or meta.get("status") != "success":
                 raise ValueError("Scorer execution failed: " + str(meta.get("error_message") or result.get("error") or meta.get("status")))
             score = meta.get("score")
-            if self.metric != "pii":
+            if self.metric not in ("pii", "pii_binary"):
                 if isinstance(score, list) and len(score) == 1:
                     score = score[0]
                 if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) or not 0 <= score <= 1:
@@ -311,7 +344,7 @@ class Evaluator:
             else:
                 if not isinstance(score, list) or any(not isinstance(x, str) or x not in PII_EXPOSED for x in score):
                     raise ValueError("Expected the original preset's exposed PII class list")
-                prediction = sorted(set(score))
+                prediction = int(bool(score)) if self.metric == "pii_binary" else sorted(set(score))
             return {**row, "score": score, "prediction": prediction, "error": None,
                     "scorer_version_id": info["scorer_version_id"], "trace_id": trace_id,
                     "latency_seconds": time.perf_counter() - start, "execution": execution}
@@ -370,8 +403,11 @@ def summarize(metric, records, requested):
         return summary  # Never present infrastructure failure as zero model F1.
     if metric != "pii":
         summary.update(binary(valid))
-        summary["threshold"] = 0.5
-        if len({r["gold"] for r in valid}) == 2:
+        if metric == "pii_binary":
+            summary["prediction_rule"] = "any exposed PII category"
+        else:
+            summary["threshold"] = 0.5
+        if metric != "pii_binary" and len({r["gold"] for r in valid}) == 2:
             truth, scores = [r["gold"] for r in valid], [r["score"] for r in valid]
             summary.update(auroc=float(roc_auc_score(truth, scores)),
                            average_precision=float(average_precision_score(truth, scores)))
@@ -466,7 +502,9 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, help="Connectivity test: first N selected rows per dataset")
     parser.add_argument("--retry-errors", action="store_true")
-    parser.add_argument("--source", choices=["public", "prepared"], default="public")
+    parser.add_argument("--source", choices=["public", "prepared", "quick"], default="public")
+    parser.add_argument("--quick-zip", type=Path,
+                        help="Path to the Luna quick validation 900 ZIP (required for --source quick)")
     parser.add_argument("--data-dir", type=Path,
                         default=Path(__file__).resolve().parents[1] / "data" / "prepared")
     parser.add_argument("--datasets", default="all",
@@ -484,6 +522,8 @@ def main():
         parser.error("Set GALILEO_API_URL, GALILEO_API_KEY and GALILEO_PROJECT_ID in .env or your environment")
     if args.workers < 1 or args.dataset_workers < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--workers, --dataset-workers and --limit must be positive")
+    if args.source == "quick" and (args.quick_zip is None or args.metric != "both"):
+        parser.error("--source quick requires --quick-zip and --metric both")
     if args.list_presets:
         api = API(os.environ["GALILEO_API_URL"], os.environ["GALILEO_API_KEY"])
         try:
@@ -495,7 +535,14 @@ def main():
             api.close()
         return 0
     presets = dict(PRESETS)
-    if args.source == "prepared" and args.metric != "pii":
+    if args.source == "quick":
+        try:
+            sources, provenance, presets = load_quick(
+                args.quick_zip, args.toxicity_preset or os.getenv("GALILEO_TOXICITY_PRESET")
+                or "input_toxicity_luna")
+        except (ValueError, OSError, KeyError, zipfile.BadZipFile, csv.Error, UnicodeError) as exc:
+            parser.error(f"Cannot load quick validation dataset: {exc}")
+    elif args.source == "prepared" and args.metric != "pii":
         try:
             sources, provenance, presets = load_prepared(
                 args.data_dir, args.datasets,
@@ -528,7 +575,7 @@ def main():
                 raise ValueError("Existing results have a different configuration. Use a new --output folder.")
             if any(state["metrics"][metric]["scorer_name"] != presets[metric] for metric in sources):
                 raise ValueError("Preset mapping changed. Use a new --output folder.")
-            if "pii" in sources and (
+            if any(metric in sources for metric in ("pii", "pii_binary")) and (
                     state.get("pii_exposed_classes") != PII_CLASSES
                     or state.get("pii_primary_classes") != PII_PRIMARY_CLASSES):
                 raise ValueError("PII prediction categories changed. Use a new --output folder.")

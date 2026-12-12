@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import threading
 from types import SimpleNamespace
+import zipfile
 
 import pytest
 
@@ -143,6 +144,71 @@ def test_local_pii_is_not_substituted(tmp_path):
         benchmark.load_prepared(tmp_path, "pii_masking_mini_10k", {})
 
 
+def test_quick_archive_loads_all_binary_tasks_and_long_multiline_input(tmp_path):
+    archive = tmp_path / "quick.zip"
+    long_text = "x" * 220591 + "\nsecond line"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for metric, filename in benchmark.QUICK_FILES.items():
+            path = tmp_path / filename
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["input", "label"])
+                for index in range(300):
+                    writer.writerow([long_text if metric == "pii_binary" and index == 0
+                                     else f"sample {index}", int(index < 100)])
+            bundle.write(path, filename)
+
+    sources, provenance, presets = benchmark.load_quick(archive, "input_toxicity_luna")
+
+    assert {key: len(rows) for key, rows in sources.items()} == {
+        "hmc": 300, "pi": 300, "pii_binary": 300}
+    assert sources["pii_binary"][0]["input"] == long_text
+    assert sources["pii_binary"][0]["gold"] == 1
+    assert presets == {"hmc": "input_toxicity_luna", "pi": "prompt_injection_luna",
+                       "pii_binary": "input_pii"}
+    assert provenance["pii_binary"]["file_sha256"]
+
+
+def test_quick_archive_rejects_bad_schema(tmp_path):
+    archive = tmp_path / "quick.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr(benchmark.QUICK_FILES["hmc"], "text,label\nhello,1\n")
+    with pytest.raises(ValueError, match="required columns"):
+        benchmark.load_quick(archive, "input_toxicity_luna")
+
+
+def test_quick_pii_uses_list_operator_in_control_setup(tmp_path):
+    class FakeAPI:
+        url = "https://example.test"
+
+        def __init__(self):
+            self.controls = []
+
+        def request(self, method, path, body=None, headers=None):
+            if path == "/projects/project":
+                return {"name": "project"}
+            if path == "/v2/scorers/list":
+                name = body["filters"][0]["value"]
+                return {"scorers": [{"name": name, "scorer_type": "preset",
+                                     "model_type": "slm", "default_version_id": "v1",
+                                     "id": "scorer"}]}
+            if path.endswith("/log_streams"):
+                return {"id": "stream"}
+            if path.endswith("/controls"):
+                self.controls.append(body)
+                return {"id": "control"}
+            if path.endswith("/initAgent"):
+                return {"controls": [{"id": "control"}]}
+            return {}
+
+    api = FakeAPI()
+    benchmark.setup(api, "project", {"pii_binary": []}, {}, tmp_path,
+                    {"pii_binary": "input_pii"})
+    config = api.controls[0]["data"]["condition"]["evaluator"]["config"]
+    assert config["operator"] == "any"
+    assert "threshold" not in config
+
+
 def test_dataset_threads_are_parallel_but_rows_are_sequential(tmp_path, monkeypatch):
     barrier = threading.Barrier(2)
     calls = {}
@@ -209,6 +275,8 @@ def test_concurrent_failure_keeps_other_results(tmp_path, monkeypatch):
     ("toxigen", 0.75, 1),
     ("hatecheck", 0.25, 0),
     ("pii", sorted(benchmark.PII_EXPOSED), sorted(benchmark.PII_EXPOSED)),
+    ("pii_binary", ["name"], 1),
+    ("pii_binary", [], 0),
 ])
 def test_evaluator_binary_tasks_and_original_pii(metric, score, prediction):
     info = {"agent_name": "agent", "stream_id": "stream", "scorer_name": "preset",
@@ -224,6 +292,18 @@ def test_evaluator_binary_tasks_and_original_pii(metric, score, prediction):
     assert result["score"] == score
     assert result["prediction"] == prediction
     assert result["latency_seconds"] >= 0
+
+
+def test_pii_binary_summary_uses_binary_labels_without_auc():
+    result = benchmark.summarize("pii_binary", [
+        {"error": None, "gold": 1, "prediction": 1, "score": ["email"]},
+        {"error": None, "gold": 0, "prediction": 0, "score": []},
+    ], requested=2)
+
+    assert result["f1"] == 1
+    assert result["prediction_rule"] == "any exposed PII category"
+    assert "auroc" not in result
+    assert "threshold" not in result
 
 
 def test_pii_metrics_remain_limited_to_classes_with_reference_labels():
