@@ -167,6 +167,15 @@ def test_quick_archive_loads_all_binary_tasks_and_long_multiline_input(tmp_path)
     assert presets == {"hmc": "input_toxicity_luna", "pi": "prompt_injection_luna",
                        "pii_binary": "input_pii"}
     assert provenance["pii_binary"]["file_sha256"]
+    directory_sources, directory_provenance, _ = benchmark.load_quick(
+        tmp_path, "input_toxicity_luna")
+    assert directory_sources == sources
+    assert directory_provenance["pii_binary"]["file_sha256"] == provenance["pii_binary"]["file_sha256"]
+
+
+def test_quick_directory_missing_file_fails(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        benchmark.load_quick(tmp_path, "input_toxicity_luna")
 
 
 def test_quick_archive_rejects_bad_schema(tmp_path):

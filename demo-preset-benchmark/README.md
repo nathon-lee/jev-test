@@ -87,11 +87,13 @@ Environment variables take precedence over the `.env` file. Failed calls are
 reported separately, excluded from quality scores, and cause a nonzero exit code.
 The script stops if the first pending call for a metric fails.
 
-### Luna quick validation ZIP
+### Luna quick validation
 
-Use `--source quick --quick-zip <path>` to read the supplied ZIP directly;
-the archive is not copied into the repository. Its three CSVs are separate
-binary tasks: HMC, jailbreak and PII, each with 300 rows (100 positive and
+Place the three supplied CSVs in `demo-preset-benchmark/quick-validation/`
+through an approved internal channel. This directory is ignored by Git and
+must be populated separately on each machine. `--source quick` reads it by
+default; `--quick-zip <path>` instead reads the supplied ZIP directly.
+The three CSVs are separate binary tasks: HMC, jailbreak and PII, each with 300 rows (100 positive and
 200 negative). CSV text and embedded newlines are passed through unchanged.
 HMC uses `input_toxicity_luna` by default, or `--toxicity-preset` /
 `GALILEO_TOXICITY_PRESET` when configured. Toxicity is only a proxy for HMC;
@@ -117,21 +119,20 @@ using `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then
 copy `.env.example` to `.env` and configure the required credentials:
 
 ```powershell
-$zip = 'C:\Users\hitom\Downloads\luna_quick_validation_900.zip'
 $python = (Resolve-Path '.venv\Scripts\python.exe').Path
-$p = Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -ArgumentList @('-u', 'benchmark.py', '--source', 'quick', '--quick-zip', ('"' + $zip + '"'), '--toxicity-preset', 'input_toxicity_luna', '--workers', '4', '--output', 'results-quick-900') -RedirectStandardOutput 'results-quick-900.stdout.log' -RedirectStandardError 'results-quick-900.stderr.log' -PassThru
+$p = Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -ArgumentList @('-u', 'benchmark.py', '--source', 'quick', '--toxicity-preset', 'input_toxicity_luna', '--workers', '4', '--output', 'results-quick-900') -RedirectStandardOutput 'results-quick-900.stdout.log' -RedirectStandardError 'results-quick-900.stderr.log' -PassThru
 $p.Id
 ```
 
 Monitor with `Get-Content .\results-quick-900.stdout.log -Wait`; inspect the
 stderr log on failure. Re-run the same command with `--retry-errors` added to
-resume and retry failed rows. Use a new output directory for a different ZIP,
+resume and retry failed rows. Use a new output directory for different input data,
 preset, cluster, project, or sample.
 
 On Linux, after the setup above, run:
 
 ```bash
-nohup .venv/bin/python -u benchmark.py --source quick --quick-zip /path/to/luna_quick_validation_900.zip --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-900 > results-quick-900.stdout.log 2> results-quick-900.stderr.log < /dev/null &
+nohup .venv/bin/python -u benchmark.py --source quick --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-900 > results-quick-900.stdout.log 2> results-quick-900.stderr.log < /dev/null &
 echo $!
 ```
 

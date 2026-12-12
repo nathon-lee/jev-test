@@ -11,6 +11,7 @@ import base64
 import csv
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -50,6 +51,7 @@ PII_PRIMARY_CLASSES = sorted(PII_MAP.values())
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 QUICK_FILES = {"hmc": "hmc_quick_300.csv", "pi": "jailbreak_quick_300.csv",
                "pii_binary": "pii_quick_300.csv"}
+QUICK_DIRECTORY = Path(__file__).resolve().parent / "quick-validation"
 
 
 def save(path, value):
@@ -201,14 +203,15 @@ def load_prepared(directory, datasets, presets, limit=None):
     return sources, provenance, mapping
 
 
-def load_quick(archive, hmc_preset):
+def load_quick(source, hmc_preset):
     if not hmc_preset or hmc_preset.startswith("YOUR_"):
         raise ValueError("The quick dataset requires a configured HMC/toxicity preset")
     sources, provenance = {}, {}
     csv.field_size_limit(2_147_483_647)
-    with zipfile.ZipFile(archive) as bundle:
+    with ExitStack() as stack:
+        bundle = None if source.is_dir() else stack.enter_context(zipfile.ZipFile(source))
         for metric, filename in QUICK_FILES.items():
-            content = bundle.read(filename)
+            content = (source / filename).read_bytes() if bundle is None else bundle.read(filename)
             rows = []
             with io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig", newline="") as handle:
                 reader = csv.DictReader(handle)
@@ -223,7 +226,8 @@ def load_quick(archive, hmc_preset):
             if len(rows) != 300 or Counter(row["gold"] for row in rows) != {0: 200, 1: 100}:
                 raise ValueError(f"{filename}: expected 300 records (200 negative, 100 positive)")
             sources[metric] = rows
-            provenance[metric] = {"archive": str(archive.resolve()), "file": filename,
+            provenance[metric] = {("directory" if bundle is None else "archive"): str(source.resolve()),
+                                  "file": filename,
                                   "file_sha256": hashlib.sha256(content).hexdigest(),
                                   "total_rows": len(rows)}
     return sources, provenance, {"hmc": hmc_preset, "pi": PRESETS["pi"],
@@ -504,7 +508,7 @@ def main():
     parser.add_argument("--retry-errors", action="store_true")
     parser.add_argument("--source", choices=["public", "prepared", "quick"], default="public")
     parser.add_argument("--quick-zip", type=Path,
-                        help="Path to the Luna quick validation 900 ZIP (required for --source quick)")
+                        help="Override the local quick-validation directory with a ZIP archive")
     parser.add_argument("--data-dir", type=Path,
                         default=Path(__file__).resolve().parents[1] / "data" / "prepared")
     parser.add_argument("--datasets", default="all",
@@ -522,8 +526,8 @@ def main():
         parser.error("Set GALILEO_API_URL, GALILEO_API_KEY and GALILEO_PROJECT_ID in .env or your environment")
     if args.workers < 1 or args.dataset_workers < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--workers, --dataset-workers and --limit must be positive")
-    if args.source == "quick" and (args.quick_zip is None or args.metric != "both"):
-        parser.error("--source quick requires --quick-zip and --metric both")
+    if args.source == "quick" and args.metric != "both":
+        parser.error("--source quick requires --metric both")
     if args.list_presets:
         api = API(os.environ["GALILEO_API_URL"], os.environ["GALILEO_API_KEY"])
         try:
@@ -538,7 +542,8 @@ def main():
     if args.source == "quick":
         try:
             sources, provenance, presets = load_quick(
-                args.quick_zip, args.toxicity_preset or os.getenv("GALILEO_TOXICITY_PRESET")
+                args.quick_zip if args.quick_zip is not None else QUICK_DIRECTORY,
+                args.toxicity_preset or os.getenv("GALILEO_TOXICITY_PRESET")
                 or "input_toxicity_luna")
         except (ValueError, OSError, KeyError, zipfile.BadZipFile, csv.Error, UnicodeError) as exc:
             parser.error(f"Cannot load quick validation dataset: {exc}")
