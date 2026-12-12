@@ -89,10 +89,8 @@ The script stops if the first pending call for a metric fails.
 
 ### Luna quick validation
 
-Place the three supplied CSVs in `demo-preset-benchmark/quick-validation/`
-through an approved internal channel. This directory is ignored by Git and
-must be populated separately on each machine. `--source quick` reads it by
-default; `--quick-zip <path>` instead reads the supplied ZIP directly.
+`--source quick` reads the three CSVs in `demo-preset-benchmark/quick-validation/`
+by default; `--quick-zip <path>` instead reads a ZIP archive directly.
 The three CSVs are separate binary tasks: HMC, jailbreak and PII, each with 300 rows (100 positive and
 200 negative). CSV text and embedded newlines are passed through unchanged.
 HMC uses `input_toxicity_luna` by default, or `--toxicity-preset` /
