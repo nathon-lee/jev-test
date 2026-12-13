@@ -189,6 +189,7 @@ def test_quick_archive_rejects_bad_schema(tmp_path):
 @pytest.mark.parametrize("suite, expected_totals", [
     ("quick", {"hmc": 300, "pi": 300, "pii_binary": 300}),
     ("quick-3000", {"hmc": 1000, "pi": 1000, "pii_binary": 1000}),
+    ("bank80-3000", {"hmc": 1000, "pi": 1000, "pii_binary": 1000}),
     ("public-9000", {"hmc": 3000, "pi": 3000, "pii_binary": 3000}),
 ])
 def test_bundled_luna_suites_load_and_validate_exact_counts(suite, expected_totals):

@@ -55,6 +55,7 @@ QUICK_DIRECTORY = Path(__file__).resolve().parent / "quick-validation"
 QUICK_3000_FILES = {"hmc": "hmc_quick_1000.csv", "pi": "jailbreak_quick_1000.csv",
                     "pii_binary": "pii_quick_1000.csv"}
 QUICK_3000_DIRECTORY = Path(__file__).resolve().parent / "quick-validation-3000"
+BANK80_3000_DIRECTORY = Path(__file__).resolve().parent / "bank80-quick-3000"
 PUBLIC_9000_FILES = {"hmc": "hmc_quick_3000.csv", "pi": "jailbreak_quick_3000.csv",
                      "pii_binary": "pii_quick_3000.csv"}
 PUBLIC_9000_DIRECTORY = Path(__file__).resolve().parent / "public-by-task-9000"
@@ -67,6 +68,12 @@ QUICK_SUITES = {
     },
     "quick-3000": {
         "directory": QUICK_3000_DIRECTORY,
+        "files": QUICK_3000_FILES,
+        "counts": {"hmc": {0: 667, 1: 333}, "pi": {0: 666, 1: 334},
+                   "pii_binary": {0: 667, 1: 333}},
+    },
+    "bank80-3000": {
+        "directory": BANK80_3000_DIRECTORY,
         "files": QUICK_3000_FILES,
         "counts": {"hmc": {0: 667, 1: 333}, "pi": {0: 666, 1: 334},
                    "pii_binary": {0: 667, 1: 333}},
