@@ -89,7 +89,7 @@ The script stops if the first pending call for a metric fails.
 
 ### Luna quick and public task suites
 
-Four Boolean three-task CSV suites (`hmc`, `pi` for jailbreak/injection, and
+Five Boolean three-task CSV suites (`hmc`, `pi` for jailbreak/injection, and
 `pii_binary`) are bundled locally; `--quick-zip <path>` overrides the local
 directory for the selected suite with a ZIP archive:
 
@@ -98,6 +98,7 @@ directory for the selected suite with a ZIP archive:
 | `quick` | `quick-validation/` | `*_quick_300.csv` | 900 total (200 / 100 each) |
 | `quick-3000` | `quick-validation-3000/` | `*_quick_1000.csv` | 3,000 total (`hmc` & `pii`: 667 / 333; `pi`: 666 / 334) |
 | `bank80-3000` | `bank80-quick-3000/` | `*_quick_1000.csv` | 3,000 total (`hmc` & `pii`: 667 / 333; `pi`: 666 / 334) |
+| `bank80-balanced` | `bank80-balanced-2000/` | `hmc_balanced_666.csv` / `jailbreak_balanced_668.csv` / `pii_balanced_666.csv` | 2,000 total, 50/50 (`hmc` & `pii`: 333 / 333; `pi`: 334 / 334) |
 | `public-9000` | `public-by-task-9000/` | `*_quick_3000.csv` | 9,000 total (2,000 / 1,000 each) |
 
 CSV text and embedded newlines are passed through unchanged.
