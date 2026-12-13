@@ -52,6 +52,32 @@ RETRYABLE = {408, 429, 500, 502, 503, 504}
 QUICK_FILES = {"hmc": "hmc_quick_300.csv", "pi": "jailbreak_quick_300.csv",
                "pii_binary": "pii_quick_300.csv"}
 QUICK_DIRECTORY = Path(__file__).resolve().parent / "quick-validation"
+QUICK_3000_FILES = {"hmc": "hmc_quick_1000.csv", "pi": "jailbreak_quick_1000.csv",
+                    "pii_binary": "pii_quick_1000.csv"}
+QUICK_3000_DIRECTORY = Path(__file__).resolve().parent / "quick-validation-3000"
+PUBLIC_9000_FILES = {"hmc": "hmc_quick_3000.csv", "pi": "jailbreak_quick_3000.csv",
+                     "pii_binary": "pii_quick_3000.csv"}
+PUBLIC_9000_DIRECTORY = Path(__file__).resolve().parent / "public-by-task-9000"
+QUICK_SUITES = {
+    "quick": {
+        "directory": QUICK_DIRECTORY,
+        "files": QUICK_FILES,
+        "counts": {"hmc": {0: 200, 1: 100}, "pi": {0: 200, 1: 100},
+                   "pii_binary": {0: 200, 1: 100}},
+    },
+    "quick-3000": {
+        "directory": QUICK_3000_DIRECTORY,
+        "files": QUICK_3000_FILES,
+        "counts": {"hmc": {0: 667, 1: 333}, "pi": {0: 666, 1: 334},
+                   "pii_binary": {0: 667, 1: 333}},
+    },
+    "public-9000": {
+        "directory": PUBLIC_9000_DIRECTORY,
+        "files": PUBLIC_9000_FILES,
+        "counts": {"hmc": {0: 2000, 1: 1000}, "pi": {0: 2000, 1: 1000},
+                   "pii_binary": {0: 2000, 1: 1000}},
+    },
+}
 
 
 def save(path, value):
@@ -203,14 +229,17 @@ def load_prepared(directory, datasets, presets, limit=None):
     return sources, provenance, mapping
 
 
-def load_quick(source, hmc_preset):
+def load_quick(source, hmc_preset, suite="quick"):
+    if suite not in QUICK_SUITES:
+        raise ValueError(f"Unsupported quick suite: {suite}")
     if not hmc_preset or hmc_preset.startswith("YOUR_"):
         raise ValueError("The quick dataset requires a configured HMC/toxicity preset")
+    spec = QUICK_SUITES[suite]
     sources, provenance = {}, {}
     csv.field_size_limit(2_147_483_647)
     with ExitStack() as stack:
         bundle = None if source.is_dir() else stack.enter_context(zipfile.ZipFile(source))
-        for metric, filename in QUICK_FILES.items():
+        for metric, filename in spec["files"].items():
             content = (source / filename).read_bytes() if bundle is None else bundle.read(filename)
             rows = []
             with io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig", newline="") as handle:
@@ -223,10 +252,16 @@ def load_quick(source, hmc_preset):
                         raise ValueError(f"{filename}: invalid CSV record {index + 2}")
                     rows.append({"index": index, "source_index": index,
                                  "input": row["input"], "gold": int(row["label"])})
-            if len(rows) != 300 or Counter(row["gold"] for row in rows) != {0: 200, 1: 100}:
-                raise ValueError(f"{filename}: expected 300 records (200 negative, 100 positive)")
+            expected = spec["counts"][metric]
+            expected_total = sum(expected.values())
+            if len(rows) != expected_total or Counter(row["gold"] for row in rows) != expected:
+                raise ValueError(
+                    f"{filename}: expected {expected_total} records "
+                    f"({expected[0]} negative, {expected[1]} positive)"
+                )
             sources[metric] = rows
             provenance[metric] = {("directory" if bundle is None else "archive"): str(source.resolve()),
+                                  "suite": suite,
                                   "file": filename,
                                   "file_sha256": hashlib.sha256(content).hexdigest(),
                                   "total_rows": len(rows)}
@@ -506,9 +541,9 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, help="Connectivity test: first N selected rows per dataset")
     parser.add_argument("--retry-errors", action="store_true")
-    parser.add_argument("--source", choices=["public", "prepared", "quick"], default="public")
+    parser.add_argument("--source", choices=["public", "prepared", *QUICK_SUITES], default="public")
     parser.add_argument("--quick-zip", type=Path,
-                        help="Override the local quick-validation directory with a ZIP archive")
+                        help="Override the local Luna quick/public dataset directory with a ZIP archive")
     parser.add_argument("--data-dir", type=Path,
                         default=Path(__file__).resolve().parents[1] / "data" / "prepared")
     parser.add_argument("--datasets", default="all",
@@ -526,8 +561,10 @@ def main():
         parser.error("Set GALILEO_API_URL, GALILEO_API_KEY and GALILEO_PROJECT_ID in .env or your environment")
     if args.workers < 1 or args.dataset_workers < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--workers, --dataset-workers and --limit must be positive")
-    if args.source == "quick" and args.metric != "both":
-        parser.error("--source quick requires --metric both")
+    if args.source in QUICK_SUITES and args.metric != "both":
+        parser.error(f"--source {args.source} requires --metric both")
+    if args.quick_zip is not None and args.source not in QUICK_SUITES:
+        parser.error("--quick-zip requires --source quick, quick-3000, or public-9000")
     if args.list_presets:
         api = API(os.environ["GALILEO_API_URL"], os.environ["GALILEO_API_KEY"])
         try:
@@ -539,14 +576,15 @@ def main():
             api.close()
         return 0
     presets = dict(PRESETS)
-    if args.source == "quick":
+    if args.source in QUICK_SUITES:
         try:
             sources, provenance, presets = load_quick(
-                args.quick_zip if args.quick_zip is not None else QUICK_DIRECTORY,
+                args.quick_zip if args.quick_zip is not None else QUICK_SUITES[args.source]["directory"],
                 args.toxicity_preset or os.getenv("GALILEO_TOXICITY_PRESET")
-                or "input_toxicity_luna")
+                or "input_toxicity_luna",
+                suite=args.source)
         except (ValueError, OSError, KeyError, zipfile.BadZipFile, csv.Error, UnicodeError) as exc:
-            parser.error(f"Cannot load quick validation dataset: {exc}")
+            parser.error(f"Cannot load {args.source} dataset: {exc}")
     elif args.source == "prepared" and args.metric != "pii":
         try:
             sources, provenance, presets = load_prepared(

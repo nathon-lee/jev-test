@@ -87,12 +87,19 @@ Environment variables take precedence over the `.env` file. Failed calls are
 reported separately, excluded from quality scores, and cause a nonzero exit code.
 The script stops if the first pending call for a metric fails.
 
-### Luna quick validation
+### Luna quick and public task suites
 
-`--source quick` reads the three CSVs in `demo-preset-benchmark/quick-validation/`
-by default; `--quick-zip <path>` instead reads a ZIP archive directly.
-The three CSVs are separate binary tasks: HMC, jailbreak and PII, each with 300 rows (100 positive and
-200 negative). CSV text and embedded newlines are passed through unchanged.
+Three Boolean three-task CSV suites (`hmc`, `pi` for jailbreak/injection, and
+`pii_binary`) are bundled locally; `--quick-zip <path>` overrides the local
+directory for the selected suite with a ZIP archive:
+
+| `--source` | Default directory | Per-task files (`hmc` / `pi` / `pii_binary`) | Rows (neg / pos per file) |
+|---|---|---|---|
+| `quick` | `quick-validation/` | `*_quick_300.csv` | 900 total (200 / 100 each) |
+| `quick-3000` | `quick-validation-3000/` | `*_quick_1000.csv` | 3,000 total (`hmc` & `pii`: 667 / 333; `pi`: 666 / 334) |
+| `public-9000` | `public-by-task-9000/` | `*_quick_3000.csv` | 9,000 total (2,000 / 1,000 each) |
+
+CSV text and embedded newlines are passed through unchanged.
 HMC uses `input_toxicity_luna` by default, or `--toxicity-preset` /
 `GALILEO_TOXICITY_PRESET` when configured. Toxicity is only a proxy for HMC;
 confirm the preset's score direction and task scope before interpreting results.
@@ -102,35 +109,43 @@ is a proxy for the dataset's Boolean PII label, not a per-category evaluation.
 The PII summary has binary precision, recall and F1, but no AUROC because the
 preset returns categories rather than a probability.
 
-The supplied README states that the PII subset comes from the source training
-split, the labels have not received additional human review, and the sample is
-neither an independent blind test nor representative of production. Inputs can
-contain sensitive information and must only be sent to an approved Galileo
-service through an approved internal channel. The longest PII input is 220,591
-characters; service and model length limits are unverified. Inputs are never
-truncated; failures are reported rather than silently omitted.
+See each suite's bundled README (`LUNA_QUICK_300_README.txt`,
+`LUNA_QUICK_1000_README.txt`, and `LUNA_README.txt`) for provenance, split
+notes, entity scope, and input length ranges. Inputs can contain sensitive
+information and must only be sent to an approved Galileo service through an
+approved internal channel. Inputs are never truncated; failures are reported
+rather than silently omitted. Always write each suite to a separate `--output`
+directory so checkpoints and `summary.json` metrics remain independent.
 
 After setting up the environment and `.env`, a Windows PowerShell background
-run for the supplied archive can be started from this directory. If needed,
-create the environment first with `py -3 -m venv .venv`, install dependencies
-using `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then
-copy `.env.example` to `.env` and configure the required credentials:
+run can be started from this directory. If needed, create the environment first
+with `py -3 -m venv .venv`, install dependencies using
+`.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then copy
+`.env.example` to `.env` and configure the required credentials:
 
 ```powershell
+# Run quick-3000 then public-9000 sequentially in the background with separate outputs:
 $python = (Resolve-Path '.venv\Scripts\python.exe').Path
-$p = Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -ArgumentList @('-u', 'benchmark.py', '--source', 'quick', '--toxicity-preset', 'input_toxicity_luna', '--workers', '4', '--output', 'results-quick-900') -RedirectStandardOutput 'results-quick-900.stdout.log' -RedirectStandardError 'results-quick-900.stderr.log' -PassThru
+$workdir = (Get-Location).Path
+$cmd = "& '$python' -u benchmark.py --source quick-3000 --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-3000 *> results-quick-3000.log; & '$python' -u benchmark.py --source public-9000 --toxicity-preset input_toxicity_luna --workers 4 --output results-public-9000 *> results-public-9000.log"
+$p = Start-Process -FilePath 'powershell.exe' -WorkingDirectory $workdir -ArgumentList @('-NoProfile', '-Command', $cmd) -WindowStyle Hidden -PassThru
 $p.Id
 ```
 
-Monitor with `Get-Content .\results-quick-900.stdout.log -Wait`; inspect the
-stderr log on failure. Re-run the same command with `--retry-errors` added to
-resume and retry failed rows. Use a new output directory for different input data,
-preset, cluster, project, or sample.
+Monitor with `Get-Content .\results-quick-3000.log -Wait` (and
+`.\results-public-9000.log`), or run a single suite such as `--source quick`
+into `results-quick-900`. Re-run a suite's command with `--retry-errors` added
+to resume and retry failed rows. Use a new output directory for different input
+data, preset, cluster, project, or sample.
 
-On Linux, after the setup above, run:
+On Linux, after the setup above, run `quick-3000` and `public-9000` sequentially
+in the background with separate output directories and logs:
 
 ```bash
-nohup .venv/bin/python -u benchmark.py --source quick --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-900 > results-quick-900.stdout.log 2> results-quick-900.stderr.log < /dev/null &
+nohup bash -c '
+  .venv/bin/python -u benchmark.py --source quick-3000 --toxicity-preset input_toxicity_luna --workers 4 --output results-quick-3000 > results-quick-3000.stdout.log 2> results-quick-3000.stderr.log
+  .venv/bin/python -u benchmark.py --source public-9000 --toxicity-preset input_toxicity_luna --workers 4 --output results-public-9000 > results-public-9000.stdout.log 2> results-public-9000.stderr.log
+' > luna-batch.log 2>&1 < /dev/null &
 echo $!
 ```
 

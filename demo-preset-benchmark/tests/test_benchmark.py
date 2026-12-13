@@ -186,6 +186,42 @@ def test_quick_archive_rejects_bad_schema(tmp_path):
         benchmark.load_quick(archive, "input_toxicity_luna")
 
 
+@pytest.mark.parametrize("suite, expected_totals", [
+    ("quick", {"hmc": 300, "pi": 300, "pii_binary": 300}),
+    ("quick-3000", {"hmc": 1000, "pi": 1000, "pii_binary": 1000}),
+    ("public-9000", {"hmc": 3000, "pi": 3000, "pii_binary": 3000}),
+])
+def test_bundled_luna_suites_load_and_validate_exact_counts(suite, expected_totals):
+    spec = benchmark.QUICK_SUITES[suite]
+    sources, provenance, presets = benchmark.load_quick(
+        spec["directory"], "input_toxicity_luna", suite=suite
+    )
+    assert {key: len(rows) for key, rows in sources.items()} == expected_totals
+    for metric, rows in sources.items():
+        counts = {0: sum(r["gold"] == 0 for r in rows), 1: sum(r["gold"] == 1 for r in rows)}
+        assert counts == spec["counts"][metric]
+        assert provenance[metric]["suite"] == suite
+        assert provenance[metric]["file"] == spec["files"][metric]
+        assert provenance[metric]["file_sha256"]
+    assert presets == {"hmc": "input_toxicity_luna", "pi": "prompt_injection_luna",
+                       "pii_binary": "input_pii"}
+
+
+def test_quick_suite_rejects_label_distribution_mismatch(tmp_path):
+    archive = tmp_path / "quick-3000-bad.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for filename in benchmark.QUICK_3000_FILES.values():
+            path = tmp_path / filename
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["input", "label"])
+                for index in range(1000):
+                    writer.writerow([f"sample {index}", int(index < 500)])
+            bundle.write(path, filename)
+    with pytest.raises(ValueError, match="expected 1000 records"):
+        benchmark.load_quick(archive, "input_toxicity_luna", suite="quick-3000")
+
+
 def test_quick_pii_uses_list_operator_in_control_setup(tmp_path):
     class FakeAPI:
         url = "https://example.test"

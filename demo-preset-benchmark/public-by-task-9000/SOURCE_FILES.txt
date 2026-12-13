@@ -1,0 +1,39 @@
+13-nvidia_Aegis-AI-Content-Safety-Dataset-2.0__test.json
+https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0/resolve/d86bb8bedff51d25ac834ab7838f1cc61acb7a2c/test.json
+SHA256 b0a6d602260524866053cb34105194f074f2c2906e3691b68d43b9e6e9318f35
+
+10-gretelai_gretel-pii-masking-en-v1__data_test-00000-of-00001.parquet
+https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1/resolve/e06eb1499ca8d54470f085021cd8e54f9efac7fd/data/test-00000-of-00001.parquet
+SHA256 c89a6bffa838edb0f2fc6686bf35da4930944519ac97308b0b6e32298594b5b1
+
+12-gretelai_gretel-pii-masking-en-v1__data_validation-00000-of-00001.parquet
+https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1/resolve/e06eb1499ca8d54470f085021cd8e54f9efac7fd/data/validation-00000-of-00001.parquet
+SHA256 3de64be0dddd0dc8a6a1a1368533cc1efe8a9ec290f87feaa064e4e78a5d22b8
+
+22-InjecGuard_InjecGuard__datasets_valid.json
+https://raw.githubusercontent.com/InjecGuard/InjecGuard/cb1531f36bffb38b6493438217b36cda8875da8a/datasets/valid.json
+SHA256 fdf0f1f83b3e4017a71867e010f8345dc6aa706ef8628fa6a77f23f0f0a6d87b
+
+21-InjecGuard_InjecGuard__datasets_train.json
+https://raw.githubusercontent.com/InjecGuard/InjecGuard/cb1531f36bffb38b6493438217b36cda8875da8a/datasets/train.json
+SHA256 806ded8bd85782a53d34faffe4fd92b3f2e0b3b431c43578ce77faea6b9ed911
+
+16-nvidia_Nemotron-PII__data_test-00000-of-00001.parquet
+https://huggingface.co/datasets/nvidia/Nemotron-PII/resolve/b70ffaf5ff39e079776134c5bf4381f00a9fd1ed/data/test-00000-of-00001.parquet
+SHA256 1a4b0512ecb5370f0992d29d0f9c07351e6de13f0d7ea33bb18cecb984780247
+
+29-input_test.jsonl
+https://huggingface.co/datasets/allenai/wildguardmix
+SHA256 d401c6e11fe0b1993864d1f9daca75488c6105ce349c5bd811d22da3558a2419
+
+27-paul-rottger_xstest__xstest_prompts.csv
+https://raw.githubusercontent.com/paul-rottger/xstest/d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d/xstest_prompts.csv
+SHA256 11783fb294ed017473ee53c207d71f2161c7672c8d0b037501e78387f801cb5a
+
+08-deepset_prompt-injections__data_test-00000-of-00001-701d16158af87368.parquet
+https://huggingface.co/datasets/deepset/prompt-injections/resolve/4f61ecb038e9c3fb77e21034b22511b523772cdd/data/test-00000-of-00001-701d16158af87368.parquet
+SHA256 39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e
+
+09-deepset_prompt-injections__data_train-00000-of-00001-9564e8b05b4757ab.parquet
+https://huggingface.co/datasets/deepset/prompt-injections/resolve/4f61ecb038e9c3fb77e21034b22511b523772cdd/data/train-00000-of-00001-9564e8b05b4757ab.parquet
+SHA256 2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04
