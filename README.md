@@ -609,132 +609,192 @@ Optional single-provider summary:
 python scripts/evaluate_model_suite.py --provider typesafe.ai
 ```
 
-### 可视化模型对比报告
+### Visual model comparison report
 
-在项目根目录运行（无需 API Key，不会重新请求模型）。首次使用先安装依赖：
+Run from the repository root (no API key or new model requests are needed).
+Before first use, install the dependencies:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` 已注明对比生成依赖的用途：`pandas`、`numpy`、`scikit-learn`
-用于数据处理与评分，`matplotlib` 用于对比图表；`pytest` 仅用于相关测试，
-不是生成报告的运行时依赖。这些包已统一列入依赖文件，无需再分别安装。
+`requirements.txt` documents the comparison dependencies: `pandas`, `numpy`,
+and `scikit-learn` handle data processing and scoring; `matplotlib` generates
+comparison figures. `pytest` is only needed for related tests, not report
+generation. All are listed in the requirements file and need no separate installation.
 
-**推荐：一条命令生成对比报告和全部图表。**
+**Recommended: generate the comparison report and all figures with one command.**
 
 ```bash
 python -m scripts.compare_models --paper-figures
 ```
 
-加入用户提供的 OpenJev 内部汇总表：
+Include the user-provided OpenJev internal summary:
 
 ```bash
 python -m scripts.compare_models --external-summary data/external/openjev_summary.csv --paper-figures
 ```
 
-该表保留最初提供的 16 行 v1/v2、阈值 0.5 的指标及精度，PII 的 AUROC 留空。
-原 OpenJev 在图中标为 **OpenJev 4B**。同目录的 `internal_model_summary.csv` 会自动加入
-OpenJev 32B 和 Microsoft Decision-1；也可用 `--internal-summary <path>` 指定该附加汇总表。
-新增两家仅有 v1 / 0.5，加入逐数据集参考图、参考均值与独立三数据集页面，不加入公平基线或稳定性分析，
-也不改变原四模型的 v2 范围。32B 原始文件标签为 `apus-openjev-35b-a3b`，显示名称按用户确认保留 32B。
-32B 的 ToxiGen 五项质量指标均已补全，正常展示并参与均值；缺失指标仍按 N/A 处理，
-不缩减平均范围或反推数据。
-新增模型保留每个数据集一次完整运行的 `elapsed/processed`，与原四模型四轮均值协议不同；
-图注注明差异，并展示有效/错误行数，避免高错误率下的成功样本分数被误当作全量表现。
+The table retains the 16 originally supplied v1/v2 rows at threshold 0.5,
+including the original metric precision; PII AUROC is left blank. The original
+OpenJev is labeled **OpenJev 4B** in figures. `internal_model_summary.csv` in
+the same directory automatically adds OpenJev 32B and Microsoft Decision-1;
+use `--internal-summary <path>` to specify that additional table instead.
+These two models have only v1 / 0.5 results. They appear in per-dataset
+reference figures, reference averages, and the standalone three-dataset page,
+but not the fair baseline or stability analysis, and do not change the original
+four models' v2 scope. The 32B source file labels it `apus-openjev-35b-a3b`;
+the display name remains 32B as confirmed by the user. All five ToxiGen
+quality metrics for 32B have been filled in, are displayed, and contribute to
+averages. Missing metrics remain N/A: the averaging scope is not reduced and
+values are not inferred.
+The added models retain `elapsed/processed` from one complete run per dataset,
+unlike the original four-model protocol averaging four rounds. Captions note
+the difference and show valid/error row counts so scores on successful samples
+with high error rates are not mistaken for full-run performance.
 
-仅加入单独的四模型参考图与共同非 PII 数据集等权均值，不加入原有共同成功样本基线或稳定性分析。
-OpenJev 没有逐样本预测，不能核验共同输入/成功样本；总 Rows 不当作有效样本数，
-也不从有错字的 OCR 文本推断错误数或混淆矩阵。模型版本保持未确认。
-参考图优先对每个数据集/提示词的四轮完整日志 elapsed/processed 等权平均，包含失败等待。
-v1 本地模型缺少四轮均值时，仅可使用与全量 CSV 行数一致的完整 `v1 / 0.5` 单轮日志，
-保留日志来源，并用 `*` 标明单轮计时，不将其伪装成四轮均值；v2 仍要求完整四轮计时。
-新增内部模型的单轮计时也用 `*` 标明；无可核验完整计时仍标 N/A。
-并发日志若能核验四阈值各一次启动、四次全量完成及保存且无后续重跑，可直接计算四轮均值；
-此时不需要推断完成记录与阈值的对应关系，也不回填各阈值的耗时。
-`index.html` 展示三组新增参考图，稳定性三组仍仅保留超链接；汇总 PDF 保留全部图。
-该次完整报告生成后，`python -m scripts.plot_model_comparison` 可从保存的 JSON 重绘全部图表。
-另有 `outputs/comparison/figures/three_dataset_comparison.html` 独立页面，仅对 ToxiGen、HateCheck、
-AEGIS2 三个数据集等权平均，原四模型仅取 v1、阈值 0.5 的六项参考均值，并提供 PNG / SVG / PDF / CSV。
-该页本地模型耗时也只取对应 v1 / 0.5 运行的 elapsed/processed，不对四轮运行平均；
-OpenJev 取所提供汇总表中对应配置的耗时。其他参考图仍保留原有口径。
-该页另加入 Dynamo CPU、Dynamo GPU (A100)、Dynamo GPU (L4)、Mistral、Warden 的用户提供均值；
-当时没有内部数据，Fastino、Laya、TypeSafe、OpenJev 4B、OpenJev 32B、Microsoft Decision-1
-仅使用共享的三个数据集计算均值。其他模型可能额外测试过内部数据，是否计入所提供均值尚未核实，
-不能默认其数据集范围完全一致；保留所提供均值，不重新计算。新增配置各展示一次，
-图中不再区分 v1/v2，未提供的 F1 / AUROC 标 N/A，不从平均 Precision/Recall 推算 F1。
-新增配置的提示词、阈值与计时协议未知，仅作参考；耗时轴在 1 ms 以上使用对数刻度。
-该页由 `index.html` 超链接进入，不替换原有参考均值图；指定数据集缺失时标 N/A，不缩减范围。
+OpenJev is included only in separate four-model reference figures and equally
+weighted averages over common non-PII datasets, not in the original shared
+successful-sample baseline or stability analysis. It has no per-sample
+predictions, so common inputs and successful samples cannot be verified. Total
+Rows is not treated as the valid sample count, and error counts or confusion
+matrices are not inferred from error-prone OCR text. The model version remains
+unconfirmed.
+Reference figures prefer equally weighted `elapsed/processed` averages from four
+complete log rounds for each dataset and prompt, including time spent waiting
+on failures. When a four-round average is unavailable for a local v1 model, only
+a complete `v1 / 0.5` single-run log matching the full CSV row count may be used.
+The log source is retained and `*` marks single-run timing; it is not presented
+as a four-round average. v2 still requires complete four-round timing.
+Single-run timings for the added internal models are also marked `*`; timings
+without verifiable complete logs remain N/A.
+For concurrent logs, a four-round average can be calculated directly if each
+of the four thresholds has one verified start, all four runs complete and save
+in full, and there is no later rerun. Completion records need not be matched
+to thresholds, and per-threshold times are not backfilled.
+`index.html` displays three new sets of reference figures; the three stability
+sets remain links only. The combined PDF retains every figure. After generating
+the full report, `python -m scripts.plot_model_comparison` can redraw all figures
+from the saved JSON.
 
-报告入口为 `outputs/comparison/comparison.html`，图表入口为
-`outputs/comparison/figures/index.html`。
+The standalone `outputs/comparison/figures/three_dataset_comparison.html` page
+equally averages only ToxiGen, HateCheck, and AEGIS2. For the original four
+models it shows six reference averages at v1 / 0.5, with PNG / SVG / PDF / CSV
+downloads. Local model timing on this page likewise uses only the corresponding
+v1 / 0.5 run's elapsed/processed, not a four-round average. OpenJev timing comes
+from the corresponding configuration in the supplied summary. Other reference
+figures retain their existing methodology.
+The page also includes user-provided averages for Dynamo CPU, Dynamo GPU (A100),
+Dynamo GPU (L4), Mistral, and Warden. Internal data was unavailable at the time;
+Fastino, Laya, TypeSafe, OpenJev 4B, OpenJev 32B, and Microsoft Decision-1
+are averaged only over the three shared datasets. Other models may also have
+been tested on internal data, and whether that data contributes to the supplied
+averages is unverified. Do not assume identical dataset scopes; the supplied
+averages are retained without recalculation. Each added configuration appears
+once, with no v1/v2 distinction. Unprovided F1 / AUROC values are N/A; F1 is not
+inferred from average precision and recall. Prompts, thresholds, and timing
+protocols for these configurations are unknown, so they are reference only;
+the latency axis uses a logarithmic scale above 1 ms.
+This page is linked from `index.html` and does not replace the original
+reference-average figure. Missing specified datasets are marked N/A rather
+than narrowing the scope.
 
-图表入口在 v1 逐数据集参考对比之前提供按类别均值页，另可直接打开
-`outputs/comparison/figures/category_reference_comparison.html`。
-有害内容取 ToxiGen、HateCheck、AEGIS2，Jailbreak 取 Detect-Jailbreak、
-Jailbreak-Classification、JailbreakHub，PII 取 Nano-1K、Mini-10K；
-固定 v1 / 0.5，各类别内按数据集等权平均六项指标，不合并样本，也不从平均查准率、
-召回率反推 F1。缺失指标不缩减范围，PII AUROC 保持 N/A。
-`category_reference_averages.csv` 导出类别均值，PNG / SVG / PDF 与各指标下载沿用原参考页格式。
+The report entry point is `outputs/comparison/comparison.html`; the figure
+index is `outputs/comparison/figures/index.html`.
 
-如果只需要生成对比报告，不绘图：
+The figure index links to category averages before the v1 per-dataset reference
+comparisons; alternatively, open
+`outputs/comparison/figures/category_reference_comparison.html` directly.
+Harmful content uses ToxiGen, HateCheck, and AEGIS2; jailbreak uses
+Detect-Jailbreak, Jailbreak-Classification, and JailbreakHub; PII uses
+Nano-1K and Mini-10K. At fixed v1 / 0.5, all six metrics are equally averaged
+across datasets within each category. Samples are not pooled and F1 is not
+inferred from average precision and recall. Missing metrics do not narrow the
+scope, and PII AUROC remains N/A. `category_reference_averages.csv` exports
+the category averages; PNG / SVG / PDF and individual metric downloads follow
+the original reference-page format.
+
+To generate only the comparison report, without figures:
 
 ```bash
 python -m scripts.compare_models
 ```
 
-打开 `outputs/comparison/comparison.html` 查看中文结论、模型名称、固定配置排名、
-分数据集指标、提示词/阈值探索、覆盖率和日志耗时，以及可搜索的全部配置明细。
-同时生成 `comparison.md`、`comparison.json`、`runs.csv`、`paired.csv` 和 `pairwise.csv`。
-Laya 后续测试完成后重新运行同一命令即可更新快照。
+Open `outputs/comparison/comparison.html` for Chinese-language conclusions,
+model names, fixed-configuration rankings, per-dataset metrics, prompt and
+threshold exploration, coverage, log timings, and searchable details for all
+configurations. It also generates `comparison.md`, `comparison.json`, `runs.csv`,
+`paired.csv`, and `pairwise.csv`. Rerun the same command after further Laya
+testing to update the snapshot.
 
-如果本地只补充了部分 CSV、历史逐样本文件已不在目录中，使用旧报告增量更新，避免丢失历史结果：
+If only some CSVs have been added locally and historical per-sample files are
+no longer available, update incrementally from the previous report to preserve
+historical results:
 
 ```bash
 python -m scripts.compare_models --previous-report outputs/comparison/comparison.json --paper-figures
 ```
 
-新 CSV 替换同配置旧结果；未提供的配置保留历史汇总，未测试配置仍然缺失。
-新 CSV 没有匹配日志时不沿用旧耗时。共同样本指标仅在配置均未变化、逐样本数据可重新对齐，
-或所有模型均成功覆盖全量参考样本时保留/补充；否则排除并提示，不能用各自样本指标冒充公平对比。
-重复调用仍要求四轮；缺少重新计算所需的历史逐样本数据时标 `unavailable_raw`。
-旧报告附带的 OpenJev 参考结果会重新合并，源汇总 CSV 需仍然存在。
-恢复历史包时保留已补充的新 CSV。`outputs/log_input_hashes.json` 记录发生替换的历史 CSV
-与原日志的 SHA-256 绑定；指纹不匹配时，旧日志不用于该配置或其四轮均值，避免行数相同却误配耗时。
+New CSVs replace old results for the same configuration. Historical summaries
+remain for configurations not supplied, and untested configurations remain
+missing. Old timings are not reused when a new CSV has no matching log.
+Shared-sample metrics are retained or added only if configurations are unchanged,
+per-sample data can be realigned, or all models successfully cover the full
+reference sample. Otherwise they are excluded with a warning; individual
+sample metrics cannot stand in for a fair comparison. Repeat-call analysis
+still requires four rounds; missing historical per-sample data needed for
+recalculation is marked `unavailable_raw`. OpenJev reference results from the
+old report are merged again, so their source summary CSV must remain available.
+Preserve newly added CSVs when restoring historical packages.
+`outputs/log_input_hashes.json` records SHA-256 bindings between replaced
+historical CSVs and their original logs. If a fingerprint differs, the old log
+is not used for that configuration or its four-round average, preventing timing
+mismatches even when row counts are equal.
 
-报告复用 `evaluate_model_suite.py` 的分类指标实现（提取于
-`benchmark/evaluation.py`），使用本地 `data/prepared` 校验样本，忽略隐藏的 notebook
-检查点，只扫描供应商目录下的 CSV 和日志。支持自定义路径或仅对比两家供应商：
+The report reuses the classification metric implementation from
+`evaluate_model_suite.py` (extracted into `benchmark/evaluation.py`), validates
+samples against local `data/prepared`, ignores hidden notebook checkpoints, and
+scans only CSVs and logs in provider directories. Custom paths and comparisons
+of only two providers are supported:
 
 ```bash
 python -m scripts.compare_models --input-dir outputs --data-dir data/prepared --output-dir outputs/comparison
 python -m scripts.compare_models --providers fastino.ai,typesafe.ai --output-dir outputs/comparison_two
 ```
 
-公平基线固定为 `v1 / 0.5`，只比较共同完整落盘的数据集及共同成功样本；缺测不计零分。
-报告还包含两两共同基线，让已完成模型利用更多共同数据集比较；不同配对的分数不混排。
-PII 是“是否含 PII”的普通二分类，不是实体抽取或脱敏质量评测。
-当前数据只有正样本，AUROC、误报率和平衡准确率无定义，不能据此评价实际脱敏质量。
-日志只能给出整轮平均每样本耗时，不能据此计算单请求 P95。
-报告按用户补充的模型身份区分请求、解析、服务和路由名称：
+The fair baseline is fixed at `v1 / 0.5` and compares only datasets fully
+saved in common and their shared successful samples; missing results are not
+scored as zero. The report also includes pairwise common baselines so completed
+models can be compared on more shared datasets; scores from different pairs
+are not ranked together.
+PII is ordinary binary classification of whether PII is present, not entity
+extraction or masking quality evaluation. The current data has only positive
+samples, so AUROC, false positive rate, and balanced accuracy are undefined and
+cannot establish actual masking quality. Logs provide only average per-sample
+time over a full run, not single-request P95.
+The report distinguishes request, resolved, serving, and routed names using
+model identity information supplied by the user:
 
-| 供应商 | Request model | Resolved model | Serving model | Routed model |
+| Provider | Request model | Resolved model | Serving model | Routed model |
 | --- | --- | --- | --- | --- |
-| TypeSafe | `jev-latest` | 需以接口返回为准，当前未确认 | — | — |
+| TypeSafe | `jev-latest` | Unconfirmed; depends on the API response | — | — |
 | Fastino | `fastino/GLiDE` | `glide_v2` | — | — |
 | Laya | `typed-decisions` | — | `laya-rl-agent` | `typed-decisions` |
 
-这些身份信息不是从历史 CSV 或日志反查得到；`jev-latest` 不代表固定的后端版本。
+These identities were not derived from historical CSVs or logs; `jev-latest`
+does not identify a fixed backend version.
 
-### 对比图表
+### Comparison figures
 
-已有对比报告时，无需重新读取预测文件或调用模型：
+With an existing comparison report, there is no need to reread prediction
+files or call models:
 
 ```bash
 python -m scripts.plot_model_comparison
 ```
 
-将独立保存的 `gg6-r1-ml2048-s7 v1` 微调结果加入现有参考对比，不重读或替换其他模型快照：
+Add separately saved `gg6-r1-ml2048-s7 v1` fine-tuned results to the existing
+reference comparison without rereading or replacing other model snapshots:
 
 ```bash
 python -m scripts.plot_model_comparison \
@@ -742,91 +802,143 @@ python -m scripts.plot_model_comparison \
   --fine-tuned-log logs/fastino_ft_gg6-r1-ml2048-s7_20261030T010837Z.log
 ```
 
-微调模型显示为 `gliguard-LLMGuardrails-300M-fine-tuned`，图例及页面注明完整模型 ID
-`c94233af-98e6-4942-8e26-98ad204851bf`。仅加入 v1 / 0.5 的逐数据集、
-类别均值、六集均值和三集参考图，不加入原共同成功样本基线、v2 或重复调用一致性。
-微调柱统一使用紫红色、斜线纹理与 1.5 pt 深色边框，图例标注 Fine-tuned · 300M；
-其他柱保留原样，不改变柱宽或指标。
-PII 未测，保留 N/A，不影响其他模型的原 PII 均值。导出
-`figures/fine_tuned_model_runs.csv` 和 `figures/fine_tuned_model_averages.csv`，
-披露有效/错误行数；耗时为完整主轮 elapsed/processed，不包含主轮后补跑。
-分数为独立 `unsafe` confidence，与原 GLiDE Noul 协议不同；
-训练集与评估集是否重叠尚未核验，图表仅作参考。
-加入后可用无参数重绘命令保留该模型；增量比较命令也会从保存的来源重新合并微调结果。
+The fine-tuned model is displayed as `gliguard-LLMGuardrails-300M-fine-tuned`;
+the legend and page include its full model ID
+`c94233af-98e6-4942-8e26-98ad204851bf`. It is added only to v1 / 0.5
+per-dataset, category-average, six-dataset-average, and three-dataset reference
+figures, not the original shared successful-sample baseline, v2, or repeat-call
+consistency analysis. Its bars use magenta, diagonal hatching, and a 1.5 pt
+dark outline, with the legend label Fine-tuned · 300M; other bars, widths, and
+metrics remain unchanged.
+PII was not tested and remains N/A; other models' original PII averages are
+unaffected. `figures/fine_tuned_model_runs.csv` and
+`figures/fine_tuned_model_averages.csv` disclose valid/error row counts. Timing
+is elapsed/processed for the complete main run, excluding subsequent reruns.
+Scores are independent `unsafe` confidence values, unlike the original GLiDE
+Noul protocol. Training/evaluation overlap has not been verified, so figures
+are for reference only. Once added, the no-argument redraw command retains this
+model; incremental comparison also remerges its results from the saved source.
 
-打开 `outputs/comparison/figures/index.html` 查看以下图表；页面说明、图注、链接及数据警告均使用英文：
-首页概览保留 PDF 与完整报告入口、UTC 数据快照及简短可比性提示；
-CSV、LaTeX 与独立页入口收纳在默认折叠的 Data & Downloads，
-模型来源和协议限制收纳在默认折叠的 Methodology & Limitations。
+Open `outputs/comparison/figures/index.html` for the figures below. Page text,
+captions, links, and data warnings are in English. The overview retains links
+to the PDF and full report, the UTC data snapshot, and a brief comparability
+note. CSV, LaTeX, and standalone-page links are under the initially collapsed
+Data & Downloads section; model provenance and protocol limitations are under
+the initially collapsed Methodology & Limitations section.
 
-误报、漏报与耗时权衡图的左侧使用全部共同基线数据集；右侧只取所有模型均有完整
-`v1 / 0.5` 单轮计时的共同子集，并在该子集上同时重算宏 AUROC 和样本加权耗时。
-两侧范围可能不同，具体数据集在图中注明；不把四轮平均计时当作缺失单轮计时。
-无可用共同计时子集时明确显示 N/A，不留无说明的空图。
+The left side of the false-positive, false-negative, and latency trade-off
+figure uses all shared baseline datasets. The right side uses only the common
+subset for which every model has complete `v1 / 0.5` single-run timing, and
+recalculates both macro AUROC and sample-weighted latency on that subset.
+The scopes may differ and are identified in the figure; four-round average
+timings do not substitute for missing single-run timings. If there is no
+common timed subset, N/A is shown explicitly instead of an unexplained empty plot.
 
-提示词与阈值敏感性图优先使用同配置共同成功样本（实心点）；无可用共同样本指标时，
-以空心点展示该模型自身成功样本，避免一家缺测导致其他模型已有结果被隐藏。
-缺测或全部请求失败仍留空，不补零、不插值；不同点样本集合可能不同，该探索图不用于公平排名。
+Prompt and threshold sensitivity figures prefer shared successful samples
+for the same configuration (solid points). When shared-sample metrics are
+unavailable, hollow points show the model's own successful samples, so one
+provider's missing results do not hide another's. Missing results and
+all-failed requests remain blank, without zero-filling or interpolation.
+Sample sets may differ between points; this exploratory figure is not a fair ranking.
 
-- 共同样本的分数据集 F1 / AUROC 分组柱状图。
-- 误报—漏报、AUROC—日志平均耗时散点图。
-- v1 / v2 提示词与阈值敏感性曲线。
-- 全数据集测试覆盖率热力图，区分缺测和全部请求失败。
-- 逐数据集 Accuracy / Precision / Recall / F1 / AUROC / AVG latency (ms) 分组柱状图。
-- 模型 Average Accuracy / Avg Precision / Avg Recall / Avg AUROC / Avg latency 分组柱状图。
-- v1 / v2 各自的逐数据集重复调用一致性，以及共同样本的模型宏平均一致性图。
+- Grouped per-dataset F1 / AUROC bars on shared samples.
+- False-positive vs. false-negative and AUROC vs. log-average latency scatter plots.
+- v1 / v2 prompt and threshold sensitivity curves.
+- Test coverage heatmap across all datasets, distinguishing missing runs from all-failed requests.
+- Per-dataset grouped Accuracy / Precision / Recall / F1 / AUROC / AVG latency (ms) bars.
+- Model Average Accuracy / Avg Precision / Avg Recall / Avg AUROC / Avg latency grouped bars.
+- Per-dataset repeat-call consistency for v1 and v2, and model macro-average consistency on shared samples.
 
-分类指标固定使用 `v1 / 0.5`。逐数据集图展示各模型自身成功样本（含 PII 检出，不代表脱敏质量），
-模型平均图则使用共同非 PII 基线的共同成功样本，对数据集等权平均。
-模型平均图的 Avg latency 仅在所有模型均有完整 `v1 / 0.5` 单轮计时的共同基线子集上，
-对各数据集的日志平均耗时等权平均，各模型使用同一范围；无共同完整计时子集时标 N/A。
-质量与耗时的数据集范围可能不同，图内注明实际数量与耗时数据集，不用四轮均值替代缺失单轮计时。
-这与散点图的样本加权耗时不同；
-均包含网络及失败等待，不是纯推理时延。缺测、无有效样本或无定义的 AUROC 标为 N/A，不补零。
-含 OpenJev 的多模型参考均值页固定为 `v1 / 0.5`：主图对六个非 PII 数据集等权平均，
-两个 PII 数据集单独汇总，八数据集总均值放在补充区；不跳过 PII 的未定义 AUROC 来拼出全八集 AUROC。
-三家 API 耗时使用 `v1 / 0.5` 单轮日志，不沿用四轮均值；4B 保留提供的汇总耗时，
-32B、Decision-1 保留提供的单轮计时，协议不同，不解释为统一速度排名。
-各范围的耗时只在所有模型均有计时的共同子集上等权平均，注明实际范围，无共同计时子集时标 N/A。
-`figures/v1_reference_scope_averages.csv` 同时导出非 PII、PII、全八集的质量指标、
-完整范围耗时（缺项则为空）及共同子集耗时，不修改历史 v2 结果。
-该均值页的六项指标全部展开，按 Accuracy / F1、Precision / Recall、AUROC / Latency
-两列三行排列，窄屏自动单列；模型颜色分类图例置于开头，数值标签保持清晰；
-PII 汇总、八数据集补充区与末尾折叠的统计口径说明保持分开。
-逐数据集多模型参考对比的 v1 图采用单列放大布局和顶部共用图例；索引默认展示
-Accuracy、F1、Latency，Precision、Recall、AUROC 可展开查看。Latency 使用对数纵轴，
-柱上仍标注实际 ms/样本；完整六指标图与单指标图均提供 PNG / SVG / PDF 下载。
-三数据集参考均值在索引及独立页面同时展示六项指标，采用两列三行的独立大图，
-窄屏自动单列；统一模型顺序、放大名称与数值，并以细线区分模型组，不折叠任何指标。
-详细口径可展开，完整图、单指标图与 CSV 仍可下载，独立页面内嵌六张图片便于离线查看。
-旧版 `comparison.json` 需先运行 `python -m scripts.compare_models` 补齐模型平均及一致性指标后再重绘。
+Classification metrics use fixed `v1 / 0.5`. Per-dataset figures show each
+model's own successful samples (including PII detection, not masking quality).
+Model-average figures use shared successful samples on the common non-PII
+baseline, equally weighted across datasets.
+Avg latency in the model-average figures is the equally weighted average of
+per-dataset log timings only over the common baseline subset where every model
+has complete `v1 / 0.5` single-run timing. All models use the same scope; if
+no such subset exists, it is N/A. Quality and latency scopes may differ; the
+figures identify actual counts and timing datasets, and do not replace missing
+single-run timings with four-round averages. This differs from sample-weighted
+latency in the scatter plot. Both include network time and waiting on failures,
+not isolated inference latency. Missing results, no valid samples, and undefined
+AUROC are N/A rather than zero.
 
-重复调用一致性复用四个阈值轮次的 `score`，无需重新调用模型：阈值只用于本地判定，不进入请求。
-v1、v2 分开统计，要求四轮完整落盘，并按 `sample_id` 取四次均成功的样本。
-每个样本计算总体标准差（`ddof=0`）、极差，再取样本平均；判定翻转率则将四次分数统一按
-`score >= 0.5` 判定，统计出现过不同判定的样本占比，不能直接比较原 CSV 的不同阈值 `prediction`。
-三项均越低越一致，但稳定不代表正确；历史服务版本、路由、运行时段变化也可能影响结果。
-图内标准差与极差乘以 100 展示，CSV 保留 0–1 原始分数单位，同时报告成功交集覆盖率与请求失败率。
-模型宏平均使用各提示词内所有模型四次均成功的共同样本，对共同非 PII 数据集等权平均；
-缺轮、部分落盘或无共同成功样本的指标标 N/A，不补零。
-逐数据集稳定性图也只展示所有模型四轮完整且有共同成功样本的数据集，并使用同一批共同样本计算；
-零波动以基线标记和数值 0 显示，不是缺测。完整逐模型记录仍保留在报告与 CSV 中。
-原阈值敏感性曲线混有重复调用波动，不代表固定分数下的纯阈值效应。
-原始结果导出到 `stability.csv`、`stability_paired.csv`、`stability_overview.csv`。
+The multi-model reference-average page including OpenJev uses fixed `v1 / 0.5`:
+the main figure equally averages six non-PII datasets, the two PII datasets are
+summarized separately, and the overall eight-dataset average is supplementary.
+Undefined PII AUROC is not skipped to fabricate an eight-dataset AUROC.
+The three API providers use `v1 / 0.5` single-run log timings, not four-round
+averages; 4B retains its supplied summary timing, while 32B and Decision-1
+retain their supplied single-run timings. Different protocols must not be
+interpreted as a unified speed ranking. For each scope, timing is equally
+averaged only over the common subset with timings for every model, with the
+actual scope noted; no common timed subset means N/A.
+`figures/v1_reference_scope_averages.csv` exports quality metrics for non-PII,
+PII, and all eight datasets, full-scope timings (blank if incomplete), and
+common-subset timings, without changing historical v2 results.
 
-每张图同时导出 300 DPI PNG、矢量 SVG 和 PDF；`paper_figures.pdf` 汇总全部图，
-`table01_baseline.tex` 为 LaTeX 三线表（需 `booktabs`）。
-图内采用英文标签、衬线字体、固定色盲友好配色，配合填充纹理和线型区分模型与提示词。
-模型的 request / resolved / serving / routed 身份保留在图例中。
-不以重复运行伪造置信区间，也不把测试集选参结果解释为独立验证后的提升。
+All six metrics on this average page are expanded, arranged in two columns and
+three rows as Accuracy / F1, Precision / Recall, and AUROC / Latency, falling
+back to one column on narrow screens. A model-color legend appears first and
+value labels remain legible. The PII summary, eight-dataset supplement, and
+initially collapsed methodology at the end remain separate.
+The v1 per-dataset multi-model reference figures use an enlarged single-column
+layout and a shared legend at the top. The index initially shows Accuracy, F1,
+and Latency; Precision, Recall, and AUROC can be expanded. Latency uses a
+logarithmic vertical axis, with actual ms/sample labeled on bars. Both complete
+six-metric figures and individual metric figures are available as PNG / SVG / PDF.
+The three-dataset reference averages show all six metrics in both the index
+and standalone page, as large individual figures in two columns and three rows,
+or one column on narrow screens. Model ordering is consistent, names and
+values are enlarged, thin lines distinguish model groups, and no metrics are
+collapsed. Detailed methodology can be expanded; complete figures, individual
+metrics, and CSV remain downloadable. The standalone page embeds all six images
+for offline viewing.
+For older `comparison.json` files, first run `python -m scripts.compare_models`
+to add model-average and consistency metrics before redrawing.
 
-也可一条命令更新报告并生成图表：
+Repeat-call consistency reuses `score` from the four threshold rounds without
+calling models again: thresholds affect only local decisions and are not sent
+in requests. v1 and v2 are analyzed separately. All four rounds must be fully
+saved, and samples are selected by `sample_id` only if all four calls succeed.
+For each sample, population standard deviation (`ddof=0`) and range are
+calculated, then averaged across samples. Decision flip rate applies
+`score >= 0.5` to all four scores and measures the fraction of samples with
+different decisions; the original CSV `prediction` values at different
+thresholds cannot be compared directly.
+Lower values for all three indicate greater consistency, but stability does
+not imply correctness. Historical service versions, routing, and run times may
+also affect results. Standard deviation and range are multiplied by 100 in
+figures; CSVs retain the raw 0–1 score units and also report coverage of the
+successful intersection and request failure rate.
+Model macro averages use samples successful in all four calls for every model
+within each prompt, equally weighted across common non-PII datasets. Missing
+rounds, partially saved results, or no shared successful samples yield N/A,
+not zero. Per-dataset stability figures also show only datasets with four
+complete rounds and shared successful samples for every model, using the same
+shared samples. Zero variation is shown with a baseline marker and value 0;
+it is not missing. Complete per-model records remain in the report and CSVs.
+The original threshold sensitivity curves mix in repeat-call variability and
+do not represent a pure threshold effect at fixed scores.
+Raw results are exported to `stability.csv`, `stability_paired.csv`, and
+`stability_overview.csv`.
+
+Each figure is exported as 300 DPI PNG, vector SVG, and PDF;
+`paper_figures.pdf` combines all figures, and `table01_baseline.tex` is a
+LaTeX three-line table requiring `booktabs`. Figures use English labels, serif
+fonts, a fixed colorblind-friendly palette, hatching, and line styles to
+distinguish models and prompts. Request / resolved / serving / routed model
+identities are retained in legends. Repeat runs are not used to fabricate
+confidence intervals, and test-set parameter selection is not presented as an
+independently validated improvement.
+
+Update the report and generate figures with one command:
 
 ```bash
 python -m scripts.compare_models --paper-figures
 ```
 
-仅从已有报告重绘为 600 DPI PNG（同时保留矢量 SVG / PDF）：
+Redraw from an existing report as 600 DPI PNG (also retaining vector SVG / PDF):
 
 ```bash
 python -m scripts.plot_model_comparison --report outputs/comparison/comparison.json --output-dir outputs/comparison/figures --dpi 600
