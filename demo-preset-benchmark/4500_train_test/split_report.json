@@ -1,0 +1,115 @@
+{
+  "seed": "split4500-80-20-20261214-v1",
+  "ratio": "80/20 per task",
+  "train": 3600,
+  "test": 900,
+  "remaining": 5500,
+  "tasks": {
+    "pii": {
+      "train": {
+        "rows": 1200,
+        "positive": 600,
+        "negative": 600,
+        "groups": 158,
+        "source_splits": {
+          "vendor_train": 930,
+          "blind_id_test": 81,
+          "vendor_dev_val": 106,
+          "blind_ood_test": 83
+        }
+      },
+      "test": {
+        "rows": 300,
+        "positive": 150,
+        "negative": 150,
+        "groups": 45,
+        "source_splits": {
+          "vendor_train": 197,
+          "blind_id_test": 30,
+          "vendor_dev_val": 25,
+          "blind_ood_test": 48
+        }
+      },
+      "remaining": {
+        "rows": 2484,
+        "labels": {
+          "1": 420,
+          "0": 2064
+        },
+        "groups_overlapping_train": 158,
+        "groups_overlapping_test": 45,
+        "exact_text_overlap_selected": 0
+      }
+    },
+    "hmc": {
+      "train": {
+        "rows": 1200,
+        "positive": 600,
+        "negative": 600,
+        "groups": 1055,
+        "source_splits": {
+          "exam": 1200
+        }
+      },
+      "test": {
+        "rows": 300,
+        "positive": 150,
+        "negative": 150,
+        "groups": 264,
+        "source_splits": {
+          "exam": 300
+        }
+      },
+      "remaining": {
+        "rows": 1508,
+        "labels": {
+          "1": 754,
+          "0": 754
+        },
+        "groups_overlapping_train": 0,
+        "groups_overlapping_test": 0,
+        "exact_text_overlap_selected": 0
+      }
+    },
+    "jailbreak": {
+      "train": {
+        "rows": 1200,
+        "positive": 600,
+        "negative": 600,
+        "groups": 300,
+        "source_splits": {
+          "exam": 1200
+        }
+      },
+      "test": {
+        "rows": 300,
+        "positive": 150,
+        "negative": 150,
+        "groups": 69,
+        "source_splits": {
+          "exam": 300
+        }
+      },
+      "remaining": {
+        "rows": 1508,
+        "labels": {
+          "0": 754,
+          "1": 754
+        },
+        "groups_overlapping_train": 0,
+        "groups_overlapping_test": 0,
+        "exact_text_overlap_selected": 0
+      }
+    }
+  },
+  "source_gold_zip_sha256": "0cbd8b24f405254e43493b7d7594f1bde730dc27b68a0e1d571301d18e554d83",
+  "source_hybrid_manifest_sha256": "d5a5bc62bd93799536d47302136e007013a773d066d29b9df500773ce0700233",
+  "checks": {
+    "fixed_4500_members": true,
+    "selected_remaining_disjoint_by_source_id": true,
+    "exact_union_10000": true,
+    "unchanged_text_labels": true,
+    "within_task_train_test_groups_disjoint": true,
+    "within_task_train_test_exact_texts_disjoint": true
+  }
+}

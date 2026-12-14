@@ -62,6 +62,7 @@ BANK80_BALANCED_DIRECTORY = Path(__file__).resolve().parent / "bank80-balanced-2
 PUBLIC_9000_FILES = {"hmc": "hmc_quick_3000.csv", "pi": "jailbreak_quick_3000.csv",
                      "pii_binary": "pii_quick_3000.csv"}
 PUBLIC_9000_DIRECTORY = Path(__file__).resolve().parent / "public-by-task-9000"
+LUNA_4500_DIRECTORY = Path(__file__).resolve().parent / "4500_train_test"
 QUICK_SUITES = {
     "quick": {
         "directory": QUICK_DIRECTORY,
@@ -92,6 +93,17 @@ QUICK_SUITES = {
         "files": PUBLIC_9000_FILES,
         "counts": {"hmc": {0: 2000, 1: 1000}, "pi": {0: 2000, 1: 1000},
                    "pii_binary": {0: 2000, 1: 1000}},
+    },
+    **{
+        f"luna-4500-{split}": {
+            "directory": LUNA_4500_DIRECTORY,
+            "files": {"hmc": f"luna/hmc/{split}.csv",
+                      "pi": f"luna/jailbreak/{split}.csv",
+                      "pii_binary": f"luna/pii/{split}.csv"},
+            "counts": {metric: {0: count, 1: count}
+                       for metric in ("hmc", "pi", "pii_binary")},
+        }
+        for split, count in (("train", 600), ("test", 150))
     },
 }
 
@@ -559,7 +571,7 @@ def main():
     parser.add_argument("--retry-errors", action="store_true")
     parser.add_argument("--source", choices=["public", "prepared", *QUICK_SUITES], default="public")
     parser.add_argument("--quick-zip", type=Path,
-                        help="Override the local Luna quick/public dataset directory with a ZIP archive")
+                        help="Override the local Luna suite source with a ZIP archive")
     parser.add_argument("--data-dir", type=Path,
                         default=Path(__file__).resolve().parents[1] / "data" / "prepared")
     parser.add_argument("--datasets", default="all",
@@ -580,7 +592,7 @@ def main():
     if args.source in QUICK_SUITES and args.metric != "both":
         parser.error(f"--source {args.source} requires --metric both")
     if args.quick_zip is not None and args.source not in QUICK_SUITES:
-        parser.error("--quick-zip requires --source quick, quick-3000, or public-9000")
+        parser.error("--quick-zip requires a Luna suite source")
     if args.list_presets:
         api = API(os.environ["GALILEO_API_URL"], os.environ["GALILEO_API_KEY"])
         try:

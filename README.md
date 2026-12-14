@@ -168,6 +168,11 @@ validation dataset with four-category multilabel scoring, not the local PII CSVs
 Prepared non-PII mode preserves local sample IDs, input text, and binary labels;
 outputs remain JSONL and are not directly consumed by the existing CSV evaluator.
 
+For the internal Luna 4,500 archive, see the
+[train/test three-run instructions](./demo-preset-benchmark/README.md#internal-luna-4500-traintest-archive).
+The archive and results contain internal reference data and are not for vendor
+distribution.
+
 ## Straiker Defend API (local prepared datasets)
 
 The `straiker` / `straiker.ai` provider uses the supplied runbook's

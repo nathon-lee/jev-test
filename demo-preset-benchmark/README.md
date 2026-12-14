@@ -151,6 +151,50 @@ nohup bash -c '
 echo $!
 ```
 
+### Internal Luna 4,500 train/test archive
+
+The `luna-4500-train` and `luna-4500-test` sources read the original files in
+`4500_train_test/` directly. Each split runs all three binary tasks:
+PII, HMC, and jailbreak. Train contains 1,200 rows per task (600 per class);
+test contains 300 per task (150 per class). Labels and input text are not
+modified. Use `--quick-zip` to select the original ZIP instead. The directory
+includes internal gold answers; do not send it or the result files to a
+blind-test vendor. Only use an approved Galileo service and channel for input
+texts. Predictions and logs can contain inputs and gold labels and must also
+remain internal.
+
+The same proxy scoring and caveats described above apply. The archive's
+`INTERNAL_ONLY.txt` and `split_report.json` warn that previous exposure and
+semantic near-duplicates cannot be ruled out; do not describe the test split
+as guaranteed unseen or independent of all remaining data.
+
+After setup, from `demo-preset-benchmark`, the following starts three complete
+independent runs of each split in the background (13,500 requests in total,
+excluding retries). It stops on the first failure and keeps each run's
+predictions, manifest, and summary in a separate directory:
+
+```bash
+RUN=$(mktemp -d results-luna-4500-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX)
+nohup bash -c '
+  set -eu
+  for split in train test; do
+    for round in 1 2 3; do
+      echo "Starting $split round $round"
+      .venv/bin/python -u benchmark.py \
+        --source "luna-4500-$split" --toxicity-preset input_toxicity_luna \
+        --workers 4 --output "$1/$split-run-$round"
+    done
+  done
+' _ "$RUN" > "$RUN/run.log" 2>&1 < /dev/null &
+echo "PID=$! LOG=$RUN/run.log"
+```
+
+Monitor with `tail -f "$RUN/run.log"`. If a run fails, its log and output
+directory identify the failed split and round. Re-run that individual command
+with the same `--output` and `--retry-errors` to resume; then run any remaining
+rounds in separate output directories. Each new run creates Galileo observing
+controls and log streams; confirm permissions and request volume beforehand.
+
 ## Dataset columns and scoring
 
 ### Prepared datasets and dataset-level concurrency

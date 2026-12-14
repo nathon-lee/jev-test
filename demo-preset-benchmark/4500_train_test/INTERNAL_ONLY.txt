@@ -1,0 +1,12 @@
+仅内部保留 / INTERNAL ONLY
+此包包含参考答案，不发给参加盲测的供应商。
+Fixed 4500 split: train=3600, test=900, each task=1200/300.
+Remaining 5500 is exactly the complement of the original hybrid 10K,
+not newly generated records. No original input or label was changed.
+剩余 PII 可能与 4,500 集共享原始 isolation_group，不能直接当作独立盲测，
+也不能在不核对 group 的情况下全部加入训练，否则会污染当前测试。
+HMC/JB remaining groups are disjoint from the selected 4500 groups.
+See split_report.json for actual overlap counts and source split transitions.
+Recorded group separation does not prove absence of semantic near-duplicates.
+Test examples previously evaluated/shared are not guaranteed unseen.
+原先训练/验证/测试来源仍在 provenance 中；本次重新划分不能抹去历史暴露。

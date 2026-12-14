@@ -224,6 +224,30 @@ def test_quick_suite_rejects_label_distribution_mismatch(tmp_path):
         benchmark.load_quick(archive, "input_toxicity_luna", suite="quick-3000")
 
 
+@pytest.mark.parametrize("split, count", [("train", 600), ("test", 150)])
+def test_luna_4500_split_loads_nested_archive_without_changing_text(tmp_path, split, count):
+    suite = f"luna-4500-{split}"
+    archive = tmp_path / "4500.zip"
+    original = "first line,\nsecond line"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for filename in benchmark.QUICK_SUITES[suite]["files"].values():
+            path = tmp_path / Path(filename).name
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["input", "label"])
+                for index in range(count * 2):
+                    writer.writerow([original if index == 0 else f"sample {index}", int(index < count)])
+            bundle.write(path, filename)
+    sources, provenance, presets = benchmark.load_quick(archive, "input_toxicity_luna", suite)
+    assert set(sources) == {"hmc", "pi", "pii_binary"}
+    for metric, rows in sources.items():
+        assert len(rows) == count * 2
+        assert rows[0]["input"] == original and rows[0]["gold"] == 1
+        assert provenance[metric]["file"].endswith(f"/{split}.csv")
+    assert presets == {"hmc": "input_toxicity_luna", "pi": "prompt_injection_luna",
+                       "pii_binary": "input_pii"}
+
+
 def test_quick_pii_uses_list_operator_in_control_setup(tmp_path):
     class FakeAPI:
         url = "https://example.test"

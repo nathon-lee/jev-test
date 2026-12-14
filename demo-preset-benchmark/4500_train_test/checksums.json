@@ -1,0 +1,11 @@
+{
+  "luna/pii/train.csv": "7a0293de2461989e16ac5f3e35b938dd463291728ba1d01c8beb09608873ac89",
+  "luna/pii/test.csv": "f178b582a8a7f26bd103f569275c4cc15f1d6dd79baa5d61a15091e0e5789f90",
+  "luna/hmc/train.csv": "108af10823d38a070c4ae5b9c2e382dc3525c3ec7312775f4f7ce0392ec6698d",
+  "luna/hmc/test.csv": "c5c7e83693eccf4bb363511ef2fc3202359d35bfc299175fdbb2344c8978a552",
+  "luna/jailbreak/train.csv": "5ef00339a65348cd2329c97435e40d367fc4eff5962d8ee4723f92ba4bd2d422",
+  "luna/jailbreak/test.csv": "3629d791c747771ada87c78997608f2e92778ec5141e314bf41456f3270e8fd6",
+  "assignments_and_gold.jsonl": "b62c1926ecf53b815e17441cb2c7f8bf6bce3091a52e1d9b55064dd4307c906e",
+  "INTERNAL_ONLY.txt": "744db6572bf97740d4178d4a73095e8060187e011a3762f54b7ad11e22c8ebf7",
+  "split_report.json": "627b72151e407d27b3f437c4330b3a07bcfdc83f285cf00d19a42fea5a4e7292"
+}
