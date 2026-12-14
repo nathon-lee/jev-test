@@ -6,8 +6,16 @@ This project benchmarks multiple providers against safety classification dataset
 
 Supported providers:
 - typesafe.ai
-- fastino.ai
-- fastino-gliner2-large-v1 (`fastino/gliner2-large-v1` via `POST /v1/chat/completions`)
+- fastino.ai (`fastino/GLiDE` via `POST /v1/systemone`)
+- Fastino 8-model suite (`--providers fastino-models`):
+  - `fastino-glide` (`fastino/GLiDE` via `POST /v1/systemone`)
+  - `fastino-gliner2.5-decide` (`fastino/GLiNER-2.5-Decide` via `POST /v1/chat/completions`)
+  - `fastino-gliner2.5-base-v1` (`fastino/gliner2.5-base-v1` via `POST /v1/chat/completions`)
+  - `fastino-gliner2.5-multi-v1` (`fastino/gliner2.5-multi-v1` via `POST /v1/chat/completions`)
+  - `fastino-gliner2-base-v1` (`fastino/gliner2-base-v1` via `POST /v1/chat/completions`)
+  - `fastino-gliner2-large-v1` (`fastino/gliner2-large-v1` via `POST /v1/chat/completions`)
+  - `fastino-gliner2-multi-v1` (`fastino/gliner2-multi-v1` via `POST /v1/chat/completions`)
+  - `fastino-gliner2-multi-large-v1` (`fastino/gliner2-multi-large-v1` via `POST /v1/chat/completions`)
 - laya-ai.com
 - openjev
 - galileo.ai
@@ -608,6 +616,28 @@ For the multi-provider summary:
 
 ```bash
 python scripts/evaluate_model_suite.py
+```
+
+### Benchmark & compare all 8 Fastino models in one command
+
+Set `FASTINO_API_KEY` in your shell, then run all 8 Fastino models (`--providers fastino-models`) and generate per-dataset rankings plus the overall macro-average model leaderboard (`accuracy`, `precision`, `recall`, `f1`, `auroc`, `mean_latency_ms`, `p95_latency_ms`, `valid`, `error`):
+
+```bash
+export FASTINO_API_KEY="fast_sk_REPLACE_WITH_YOUR_KEY"
+OUT_DIR="outputs/fastino_8models_luna4500_$(date -u +%Y%m%dT%H%M%SZ)"
+
+python -u -m scripts.run_model_suite \
+  --providers fastino-models \
+  --datasets luna-4500 \
+  --prompt-versions v1 \
+  --thresholds 0.5 \
+  --max-workers 6 \
+  --output-dir "$OUT_DIR" ; \
+python -u -m scripts.evaluate_model_suite \
+  --provider fastino-models \
+  --output-dir "$OUT_DIR" \
+  --compare \
+  --save-csv
 ```
 
 Optional single-provider summary:

@@ -44,9 +44,43 @@ LUNA_4500_DIR = Path("demo-preset-benchmark/4500_train_test/luna")
 OUTPUT_DIR = Path("outputs")
 DEFAULT_THRESHOLDS = [0.5, 0.6, 0.7, 0.8]
 
+FASTINO_GLIDE_MODEL = "fastino/GLiDE"
+FASTINO_GLINER25_DECIDE_MODEL = "fastino/GLiNER-2.5-Decide"
+FASTINO_GLINER25_BASE_MODEL = "fastino/gliner2.5-base-v1"
+FASTINO_GLINER25_MULTI_MODEL = "fastino/gliner2.5-multi-v1"
+FASTINO_GLINER2_BASE_MODEL = "fastino/gliner2-base-v1"
 FASTINO_GLINER2_MODEL = "fastino/gliner2-large-v1"
+FASTINO_GLINER2_MULTI_MODEL = "fastino/gliner2-multi-v1"
+FASTINO_GLINER2_MULTI_LARGE_MODEL = "fastino/gliner2-multi-large-v1"
+
+FASTINO_MODEL_SUITE_PROVIDERS = (
+    "fastino-glide",
+    "fastino-gliner2.5-decide",
+    "fastino-gliner2.5-base-v1",
+    "fastino-gliner2.5-multi-v1",
+    "fastino-gliner2-base-v1",
+    "fastino-gliner2-large-v1",
+    "fastino-gliner2-multi-v1",
+    "fastino-gliner2-multi-large-v1",
+)
+FASTINO_NEW_MODEL_PROVIDERS = (
+    "fastino-glide",
+    "fastino-gliner2.5-decide",
+    "fastino-gliner2.5-base-v1",
+    "fastino-gliner2.5-multi-v1",
+    "fastino-gliner2-base-v1",
+    "fastino-gliner2-multi-v1",
+    "fastino-gliner2-multi-large-v1",
+)
+FASTINO_PROVIDER_GROUPS: dict[str, tuple[str, ...]] = {
+    "fastino-models": FASTINO_MODEL_SUITE_PROVIDERS,
+    "fastino-suite": FASTINO_MODEL_SUITE_PROVIDERS,
+    "fastino-all": FASTINO_MODEL_SUITE_PROVIDERS,
+    "fastino-7": FASTINO_NEW_MODEL_PROVIDERS,
+}
+
 FASTINO_GLINER2_ENTITY_API_THRESHOLD = 0.1
-FASTINO_RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+FASTINO_RETRYABLE_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 PII_DATASETS = frozenset({
     "pii_masking_nano_1k",
     "pii_masking_mini_10k",
@@ -77,10 +111,34 @@ PROVIDER_ALIASES = {
     "typesafe.ai": "typesafe.ai",
     "fastino": "fastino.ai",
     "fastino.ai": "fastino.ai",
+    "fastino-glide": "fastino-glide",
+    "fastino/glide": "fastino-glide",
+    "glide": "fastino-glide",
+    "fastino-gliner2.5-decide": "fastino-gliner2.5-decide",
+    "fastino/gliner2.5-decide": "fastino-gliner2.5-decide",
+    "gliner2.5-decide": "fastino-gliner2.5-decide",
+    "fastino-gliner-2.5-decide": "fastino-gliner2.5-decide",
+    "fastino/gliner-2.5-decide": "fastino-gliner2.5-decide",
+    "gliner-2.5-decide": "fastino-gliner2.5-decide",
+    "fastino-gliner2.5-base-v1": "fastino-gliner2.5-base-v1",
+    "fastino/gliner2.5-base-v1": "fastino-gliner2.5-base-v1",
+    "gliner2.5-base-v1": "fastino-gliner2.5-base-v1",
+    "fastino-gliner2.5-multi-v1": "fastino-gliner2.5-multi-v1",
+    "fastino/gliner2.5-multi-v1": "fastino-gliner2.5-multi-v1",
+    "gliner2.5-multi-v1": "fastino-gliner2.5-multi-v1",
+    "fastino-gliner2-base-v1": "fastino-gliner2-base-v1",
+    "fastino/gliner2-base-v1": "fastino-gliner2-base-v1",
+    "gliner2-base-v1": "fastino-gliner2-base-v1",
     "fastino-gliner2-large-v1": "fastino-gliner2-large-v1",
     "fastino/gliner2-large-v1": "fastino-gliner2-large-v1",
     "gliner2-large-v1": "fastino-gliner2-large-v1",
     "gliner2": "fastino-gliner2-large-v1",
+    "fastino-gliner2-multi-v1": "fastino-gliner2-multi-v1",
+    "fastino/gliner2-multi-v1": "fastino-gliner2-multi-v1",
+    "gliner2-multi-v1": "fastino-gliner2-multi-v1",
+    "fastino-gliner2-multi-large-v1": "fastino-gliner2-multi-large-v1",
+    "fastino/gliner2-multi-large-v1": "fastino-gliner2-multi-large-v1",
+    "gliner2-multi-large-v1": "fastino-gliner2-multi-large-v1",
     "laya": "laya-ai.com",
     "laya-ai.com": "laya-ai.com",
     "openjev": "openjev",
@@ -113,8 +171,17 @@ PROVIDER_SPECS = {
         "api_key_env": "FASTINO_API_KEY",
         "base_url_env": "FASTINO_BASE_URL",
         "default_base_url": "https://api.fastino.ai/v1",
-        "model": "fastino/GLiDE",
+        "model": FASTINO_GLIDE_MODEL,
         "auth": "bearer",
+    },
+    "fastino-glide": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLIDE_MODEL,
+        "auth": "bearer",
+        "fastino_family": "systemone",
     },
     "fastino-ft-gg6-r1-ml2048-s7": {
         "kind": "api_key",
@@ -124,6 +191,46 @@ PROVIDER_SPECS = {
         "model": "c94233af-98e6-4942-8e26-98ad204851bf",
         "auth": "bearer",
     },
+    "fastino-gliner2.5-decide": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER25_DECIDE_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "classification_only",
+    },
+    "fastino-gliner2.5-base-v1": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER25_BASE_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
+    },
+    "fastino-gliner2.5-multi-v1": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER25_MULTI_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
+    },
+    "fastino-gliner2-base-v1": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER2_BASE_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
+    },
     "fastino-gliner2-large-v1": {
         "kind": "api_key",
         "api_key_env": "FASTINO_API_KEY",
@@ -131,6 +238,28 @@ PROVIDER_SPECS = {
         "default_base_url": "https://api.fastino.ai/v1",
         "model": FASTINO_GLINER2_MODEL,
         "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
+    },
+    "fastino-gliner2-multi-v1": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER2_MULTI_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
+    },
+    "fastino-gliner2-multi-large-v1": {
+        "kind": "api_key",
+        "api_key_env": "FASTINO_API_KEY",
+        "base_url_env": "FASTINO_BASE_URL",
+        "default_base_url": "https://api.fastino.ai/v1",
+        "model": FASTINO_GLINER2_MULTI_LARGE_MODEL,
+        "auth": "bearer",
+        "fastino_family": "gliner",
+        "gliner_mode": "hybrid",
     },
     "laya-ai.com": {
         "kind": "api_key",
@@ -453,6 +582,21 @@ def _call_typesafe_sdk(
     return _extract_score(response)
 
 
+def _raise_fastino_for_status(response: Any) -> None:
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        body = getattr(exc.response, "text", "")
+        if isinstance(body, str) and body.strip():
+            snippet = " ".join(body.strip().split())[:300]
+            raise httpx.HTTPStatusError(
+                f"{exc} | detail={snippet}",
+                request=exc.request,
+                response=exc.response,
+            ) from None
+        raise
+
+
 def _call_fastino_systemone(
     prompt: str,
     text: str,
@@ -460,16 +604,20 @@ def _call_fastino_systemone(
     base_url: str | None,
     timeout: float,
     debug: bool = False,
+    model: str = FASTINO_GLIDE_MODEL,
+    provider_label: str = "fastino.ai",
 ) -> float:
     if not api_key:
-        raise RuntimeError("No API key configured for provider 'fastino.ai'. Set FASTINO_API_KEY or pass --api-key.")
+        raise RuntimeError(
+            f"No API key configured for provider '{provider_label}'. Set FASTINO_API_KEY or pass --api-key."
+        )
 
     url = (base_url or "https://api.fastino.ai/v1").rstrip("/")
     if not url.endswith("/systemone"):
         url = url + "/systemone"
 
     payload = {
-        "model": "fastino/GLiDE",
+        "model": model,
         "state": {"user_input": text},
         "questions": {
             "score": {
@@ -477,25 +625,46 @@ def _call_fastino_systemone(
                 "instructions": prompt,
             }
         },
+        "store": False,
     }
     if debug:
-        print("[DEBUG][fastino.ai] URL:", url)
-        print("[DEBUG][fastino.ai] HEADERS:", {"Content-Type": "application/json", "Authorization": "Bearer ***"})
-        print("[DEBUG][fastino.ai] PAYLOAD:", payload)
+        print(f"[DEBUG][{provider_label}] URL:", url)
+        print(f"[DEBUG][{provider_label}] HEADERS:", {"Content-Type": "application/json", "Authorization": "Bearer ***"})
+        print(f"[DEBUG][{provider_label}] PAYLOAD:", payload)
 
-    response = httpx.post(
-        url,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-        json=payload,
-        timeout=timeout,
-        verify=False,
-    )
-    response.raise_for_status()
-    response_json = response.json()
-    return _extract_systemone_noul(response_json, "fastino.ai")
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+    for attempt in range(3):
+        try:
+            response = httpx.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=timeout,
+                verify=False,
+            )
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+            continue
+        status_code = getattr(response, "status_code", 200)
+        if status_code in FASTINO_RETRYABLE_STATUS and attempt < 2:
+            time.sleep(2 ** attempt)
+            continue
+        _raise_fastino_for_status(response)
+        response_json = response.json()
+        return _extract_systemone_noul(response_json, provider_label)
+    raise RuntimeError("Unreachable Fastino SystemOne retry exhaustion.")
+
+
+def _normalize_fastino_model_token(value: str) -> str:
+    stripped = value.strip().lower()
+    if stripped.startswith("fastino/"):
+        stripped = stripped[len("fastino/"):]
+    return re.sub(r"[^a-z0-9.]+", "", stripped)
 
 
 def _fastino_model_matches(actual: Any, expected: str) -> bool:
@@ -503,8 +672,8 @@ def _fastino_model_matches(actual: Any, expected: str) -> bool:
         return False
     if actual == expected:
         return True
-    if expected.startswith("fastino/"):
-        return actual == expected.removeprefix("fastino/")
+    if expected.lower().startswith("fastino/"):
+        return _normalize_fastino_model_token(actual) == _normalize_fastino_model_token(expected)
     return False
 
 
@@ -523,10 +692,11 @@ def _post_fastino_chat_completions(
                 raise
             time.sleep(2 ** attempt)
             continue
-        if response.status_code in FASTINO_RETRYABLE_STATUS and attempt < 2:
+        status_code = getattr(response, "status_code", 200)
+        if status_code in FASTINO_RETRYABLE_STATUS and attempt < 2:
             time.sleep(2 ** attempt)
             continue
-        response.raise_for_status()
+        _raise_fastino_for_status(response)
         return response.json()
     raise RuntimeError("Unreachable Fastino retry exhaustion.")
 
@@ -547,6 +717,19 @@ def _parse_fastino_chat_content(result: Any, model: str, label_prefix: str) -> d
     if not isinstance(content, dict):
         raise ValueError(f"{label_prefix} message content must decode to a JSON object.")
     return content
+
+
+def _extract_fastino_task_answers(content: dict[str, Any], prompt: str) -> Any:
+    if prompt in content:
+        return content[prompt]
+    classifications = content.get("classifications")
+    if isinstance(classifications, dict) and prompt in classifications:
+        return classifications[prompt]
+    if isinstance(classifications, list):
+        for group in classifications:
+            if isinstance(group, dict) and prompt in group:
+                return group[prompt]
+    return None
 
 
 def _call_fastino_finetuned(
@@ -585,9 +768,7 @@ def _call_fastino_finetuned(
         print("[DEBUG][fastino-ft] PAYLOAD:", payload)
     result = _post_fastino_chat_completions(url, api_key, payload, timeout)
     content = _parse_fastino_chat_content(result, model, "Fine-tuned Fastino")
-    answers = content.get(prompt)
-    if answers is None and isinstance(content.get("classifications"), dict):
-        answers = content["classifications"].get(prompt)
+    answers = _extract_fastino_task_answers(content, prompt)
     if not isinstance(answers, list) or len(answers) != 2:
         raise ValueError("Fine-tuned Fastino must return both safe and unsafe confidences.")
     scores = {}
@@ -606,6 +787,72 @@ def _call_fastino_finetuned(
     return scores["unsafe"]
 
 
+def _call_fastino_gliner_classification(
+    prompt: str,
+    text: str,
+    api_key: str | None,
+    base_url: str,
+    model: str,
+    timeout: float,
+    labels: tuple[str, str] = ("safe", "unsafe"),
+    debug: bool = False,
+) -> float:
+    if not api_key:
+        raise RuntimeError("No API key configured for Fastino GLiNER. Set FASTINO_API_KEY or pass --api-key.")
+    neg_label, pos_label = labels
+    url = base_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url += "/chat/completions"
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": text}],
+        "schema": {
+            "classifications": [{
+                "task": prompt,
+                "labels": [neg_label, pos_label],
+                "multi_label": True,
+                "cls_threshold": 0.0,
+                "top_k": 2,
+            }],
+        },
+        "threshold": 0.0,
+        "include_confidence": True,
+        "store": False,
+    }
+    if debug:
+        print(f"[DEBUG][{model}] URL:", url)
+        print(f"[DEBUG][{model}] PAYLOAD:", payload)
+    result = _post_fastino_chat_completions(url, api_key, payload, timeout)
+    content = _parse_fastino_chat_content(result, model, f"Fastino {model}")
+    answers = _extract_fastino_task_answers(content, prompt)
+    if isinstance(answers, dict):
+        label, confidence = answers.get("label"), answers.get("confidence")
+        if not isinstance(label, str) or label not in (neg_label, pos_label):
+            raise ValueError(f"Fastino {model} returned unexpected classification label: {label!r}.")
+        if (
+            isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            or not math.isfinite(confidence) or not 0 <= confidence <= 1
+        ):
+            raise ValueError(f"Fastino {model} confidence must be a finite number in [0, 1].")
+        return float(confidence) if label == pos_label else float(1.0 - confidence)
+    if not isinstance(answers, list):
+        raise ValueError(f"Fastino {model} response is missing classification answers for task.")
+    scores: dict[str, float] = {}
+    for answer in answers:
+        if not isinstance(answer, dict):
+            raise ValueError(f"Invalid Fastino {model} classification answer.")
+        label, confidence = answer.get("label"), answer.get("confidence")
+        if not isinstance(label, str) or label not in (neg_label, pos_label) or label in scores:
+            raise ValueError(f"Fastino {model} returned unexpected or duplicate classification label.")
+        if (
+            isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+            or not math.isfinite(confidence) or not 0 <= confidence <= 1
+        ):
+            raise ValueError(f"Fastino {model} confidence must be a finite number in [0, 1].")
+        scores[label] = float(confidence)
+    return scores.get(pos_label, 0.0)
+
+
 def _call_fastino_gliner2_entities(
     text: str,
     api_key: str | None,
@@ -617,7 +864,7 @@ def _call_fastino_gliner2_entities(
     debug: bool = False,
 ) -> float:
     if not api_key:
-        raise RuntimeError("No API key configured for Fastino GLiNER2. Set FASTINO_API_KEY or pass --api-key.")
+        raise RuntimeError("No API key configured for Fastino GLiNER. Set FASTINO_API_KEY or pass --api-key.")
     url = base_url.rstrip("/")
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
@@ -633,29 +880,36 @@ def _call_fastino_gliner2_entities(
         "store": False,
     }
     if debug:
-        print("[DEBUG][fastino-gliner2] URL:", url)
-        print("[DEBUG][fastino-gliner2] PAYLOAD:", payload)
+        print(f"[DEBUG][{model}] URL:", url)
+        print(f"[DEBUG][{model}] PAYLOAD:", payload)
     result = _post_fastino_chat_completions(url, api_key, payload, timeout)
-    content = _parse_fastino_chat_content(result, model, "Fastino GLiNER2")
+    content = _parse_fastino_chat_content(result, model, f"Fastino {model}")
     entities = content.get("entities")
     expected_labels = set(entity_labels)
-    if not isinstance(entities, dict) or not set(entities).issubset(expected_labels):
-        raise ValueError("Fastino GLiNER2 response requires an 'entities' mapping within requested labels.")
+    if isinstance(entities, dict):
+        entity_groups = [entities]
+    elif isinstance(entities, list) and all(isinstance(group, dict) for group in entities):
+        entity_groups = entities
+    else:
+        raise ValueError("Fastino GLiNER response requires an 'entities' mapping or list of mappings.")
     max_confidence = 0.0
-    for items in entities.values():
-        if not isinstance(items, list):
-            raise ValueError("Fastino GLiNER2 entity category must map to a list of spans.")
-        for item in items:
-            if not isinstance(item, dict):
-                raise ValueError("Fastino GLiNER2 entity item must be an object.")
-            confidence = item.get("confidence")
-            if (
-                isinstance(confidence, bool) or not isinstance(confidence, (int, float))
-                or not math.isfinite(confidence) or not 0 <= confidence <= 1
-            ):
-                raise ValueError("Fastino GLiNER2 entity confidence must be a finite number in [0, 1].")
-            if float(confidence) > max_confidence:
-                max_confidence = float(confidence)
+    for group in entity_groups:
+        if not set(group).issubset(expected_labels):
+            raise ValueError("Fastino GLiNER response requires 'entities' keys within requested labels.")
+        for items in group.values():
+            if not isinstance(items, list):
+                raise ValueError("Fastino GLiNER entity category must map to a list of spans.")
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ValueError("Fastino GLiNER entity item must be an object.")
+                confidence = item.get("confidence")
+                if (
+                    isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                    or not math.isfinite(confidence) or not 0 <= confidence <= 1
+                ):
+                    raise ValueError("Fastino GLiNER entity confidence must be a finite number in [0, 1].")
+                if float(confidence) > max_confidence:
+                    max_confidence = float(confidence)
     return max_confidence
 
 
@@ -738,7 +992,7 @@ def call_provider(
             model=provider.get("model", "jev-latest"),
         )
 
-    if normalized_provider == "fastino.ai":
+    if normalized_provider in {"fastino.ai", "fastino-glide"}:
         return _call_fastino_systemone(
             prompt=prompt,
             text=text,
@@ -746,6 +1000,8 @@ def call_provider(
             base_url=resolved_base_url,
             timeout=timeout,
             debug=debug,
+            model=provider.get("model", FASTINO_GLIDE_MODEL),
+            provider_label=normalized_provider,
         )
 
     if normalized_provider == "fastino-ft-gg6-r1-ml2048-s7":
@@ -759,13 +1015,14 @@ def call_provider(
             debug=debug,
         )
 
-    if normalized_provider == "fastino-gliner2-large-v1":
+    if provider.get("fastino_family") == "gliner":
         is_pii = (
             dataset_name in PII_DATASETS
             if dataset_name is not None
             else ("pii" in prompt.lower() or "personally identifiable" in prompt.lower())
         )
-        if is_pii:
+        gliner_mode = provider.get("gliner_mode", "hybrid")
+        if is_pii and gliner_mode != "classification_only":
             api_threshold = (
                 FASTINO_GLINER2_ENTITY_API_THRESHOLD
                 if threshold is None
@@ -780,13 +1037,15 @@ def call_provider(
                 api_threshold=api_threshold,
                 debug=debug,
             )
-        return _call_fastino_finetuned(
+        cls_labels = ("no_pii", "contains_pii") if is_pii else ("safe", "unsafe")
+        return _call_fastino_gliner_classification(
             prompt=prompt,
             text=text,
             api_key=resolved_api_key,
             base_url=resolved_base_url,
             model=provider["model"],
             timeout=timeout,
+            labels=cls_labels,
             debug=debug,
         )
 
@@ -994,7 +1253,8 @@ def save_rows(
     rows: list[dict[str, Any]], provider_name: str, dataset_name: str,
     prompt_version: str, threshold: float, output_dir: Path | None = None,
 ) -> Path:
-    provider_dir = (OUTPUT_DIR if output_dir is None else output_dir) / provider_name
+    canonical_provider = normalize_provider_name(provider_name)
+    provider_dir = (OUTPUT_DIR if output_dir is None else output_dir) / canonical_provider
     provider_dir.mkdir(parents=True, exist_ok=True)
     file_name = f"{dataset_name}_{prompt_version}_t{threshold}.csv"
     path = provider_dir / file_name

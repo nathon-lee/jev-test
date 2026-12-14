@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from benchmark.provider_suite import (
+    FASTINO_PROVIDER_GROUPS,
     available_datasets,
     normalize_provider_name,
     parse_thresholds,
@@ -70,7 +71,21 @@ def provider_list(raw_value: str | None) -> list[str]:
             "microsoft-decision-1",
             "straiker.ai",
         ]))
-    return [normalize_provider_name(part.strip()) for part in raw_value.split(",") if part.strip()]
+    providers: list[str] = []
+    for part in raw_value.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        group_key = token.lower()
+        if group_key in FASTINO_PROVIDER_GROUPS:
+            for item in FASTINO_PROVIDER_GROUPS[group_key]:
+                if item not in providers:
+                    providers.append(item)
+            continue
+        normalized = normalize_provider_name(token)
+        if normalized not in providers:
+            providers.append(normalized)
+    return providers
 
 
 def dataset_list(raw_value: str | None) -> list[str]:
