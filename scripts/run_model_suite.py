@@ -1,9 +1,9 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 from pathlib import Path
 
 from benchmark.provider_suite import (
-    DEFAULT_THRESHOLDS,
     available_datasets,
     normalize_provider_name,
     parse_thresholds,
@@ -11,6 +11,52 @@ from benchmark.provider_suite import (
     run_single_benchmark,
     save_rows,
 )
+
+LUNA_4500_ALL = [
+    "luna-4500-hmc-train",
+    "luna-4500-hmc-test",
+    "luna-4500-jailbreak-train",
+    "luna-4500-jailbreak-test",
+    "luna-4500-pii-train",
+    "luna-4500-pii-test",
+]
+LUNA_4500_GROUPS = {
+    "luna-4500": LUNA_4500_ALL,
+    "4500_train_test": LUNA_4500_ALL,
+    "demo-preset-benchmark/4500_train_test": LUNA_4500_ALL,
+    "demo-preset-benchmark/4500_train_test/luna": LUNA_4500_ALL,
+    "luna-4500-train": [
+        "luna-4500-hmc-train",
+        "luna-4500-jailbreak-train",
+        "luna-4500-pii-train",
+    ],
+    "luna-4500-test": [
+        "luna-4500-hmc-test",
+        "luna-4500-jailbreak-test",
+        "luna-4500-pii-test",
+    ],
+    "luna-4500-hmc": ["luna-4500-hmc-train", "luna-4500-hmc-test"],
+    "luna-4500-jailbreak": ["luna-4500-jailbreak-train", "luna-4500-jailbreak-test"],
+    "luna-4500-pii": ["luna-4500-pii-train", "luna-4500-pii-test"],
+}
+
+
+def load_env_file(env_path: Path) -> None:
+    if not env_path.exists():
+        raise FileNotFoundError(f"Environment file not found: {env_path}")
+    try:
+        dotenv_module = __import__("dotenv", fromlist=["load_dotenv"])
+        dotenv_module.load_dotenv(dotenv_path=env_path, override=False)
+    except Exception:
+        with env_path.open("r", encoding="utf-8") as handle:
+            for raw_line in handle:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[len("export "):].strip()
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 def provider_list(raw_value: str | None) -> list[str]:
@@ -43,10 +89,19 @@ def dataset_list(raw_value: str | None) -> list[str]:
         "pii-masking-mini-10k": "pii_masking_mini_10k",
         "ai4privacy/pii-masking-mini-10k": "pii_masking_mini_10k",
     }
-    names = []
+    names: list[str] = []
     for part in raw_value.split(","):
-        key = part.strip().lower()
-        names.append(aliases.get(key, key))
+        key = part.strip().lower().replace("\\", "/").rstrip("/")
+        if not key:
+            continue
+        if key in LUNA_4500_GROUPS:
+            for item in LUNA_4500_GROUPS[key]:
+                if item not in names:
+                    names.append(item)
+            continue
+        resolved = aliases.get(key, key)
+        if resolved not in names:
+            names.append(resolved)
     return names
 
 
@@ -59,10 +114,14 @@ def main() -> None:
     parser.add_argument("--max-workers", type=int, default=1, help="Number of benchmark combinations to run in parallel")
     parser.add_argument("--limit", type=int, default=None, help="Optional limit for rows per dataset")
     parser.add_argument("--output-dir", type=Path, default=None, help="Optional output root; results use provider subdirectories (default: outputs)")
+    parser.add_argument("--env-file", type=Path, default=None, help="Optional .env file to load before resolving provider credentials")
     parser.add_argument("--api-key", default=None, help="Optional API key override for the selected provider")
     parser.add_argument("--base-url", default=None, help="Optional base URL override for the selected provider")
     parser.add_argument("--debug", action="store_true", help="Print provider request diagnostics; Straiker omits credentials, text, and raw response bodies")
     args = parser.parse_args()
+
+    if args.env_file is not None:
+        load_env_file(args.env_file)
 
     providers = provider_list(args.providers)
     datasets = dataset_list(args.datasets)

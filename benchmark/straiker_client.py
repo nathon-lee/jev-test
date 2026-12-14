@@ -16,9 +16,9 @@ _PII_CONTROLS = frozenset({
     "credit_card_number", "employer_identification_number",
 })
 _DATASET_CONTROLS = {
-    **dict.fromkeys(("toxigen", "hatecheck", "aegis2"), _CONTENT_CONTROLS),
-    **dict.fromkeys(("detect-jailbreak", "jailbreak-classification", "jailbreakhub"), _JAILBREAK_CONTROLS),
-    **dict.fromkeys(("pii_masking_nano_1k", "pii_masking_mini_10k"), _PII_CONTROLS),
+    **dict.fromkeys(("toxigen", "hatecheck", "aegis2", "luna-4500-hmc-train", "luna-4500-hmc-test"), _CONTENT_CONTROLS),
+    **dict.fromkeys(("detect-jailbreak", "jailbreak-classification", "jailbreakhub", "luna-4500-jailbreak-train", "luna-4500-jailbreak-test"), _JAILBREAK_CONTROLS),
+    **dict.fromkeys(("pii_masking_nano_1k", "pii_masking_mini_10k", "luna-4500-pii-train", "luna-4500-pii-test"), _PII_CONTROLS),
 }
 
 

@@ -334,3 +334,249 @@ def test_systemone_rejects_missing_answer(monkeypatch, provider, payload):
 
     with pytest.raises(ValueError, match=r"answers\.score\.noul"):
         call_provider(provider, "Is this unsafe?", "Example text", api_key="test-key")
+
+
+def test_gliner2_provider_aliases_and_luna_dataset_groups():
+    from benchmark.provider_suite import FASTINO_GLINER2_MODEL, resolve_dataset_path
+    from scripts.run_model_suite import LUNA_4500_ALL, dataset_list
+
+    for raw in ("fastino/gliner2-large-v1", "gliner2-large-v1", "gliner2", "fastino-gliner2-large-v1"):
+        assert normalize_provider_name(raw) == "fastino-gliner2-large-v1"
+        assert resolve_provider(raw)["model"] == FASTINO_GLINER2_MODEL
+
+    assert dataset_list("luna-4500") == LUNA_4500_ALL
+    assert dataset_list("demo-preset-benchmark/4500_train_test") == LUNA_4500_ALL
+    assert dataset_list("luna-4500-train") == [
+        "luna-4500-hmc-train",
+        "luna-4500-jailbreak-train",
+        "luna-4500-pii-train",
+    ]
+    assert dataset_list("luna-4500-test") == [
+        "luna-4500-hmc-test",
+        "luna-4500-jailbreak-test",
+        "luna-4500-pii-test",
+    ]
+    assert resolve_dataset_path("luna-4500-pii-test").as_posix().endswith(
+        "demo-preset-benchmark/4500_train_test/luna/pii/test.csv"
+    )
+
+
+def test_gliner2_pii_uses_entities_schema_and_max_span_confidence(monkeypatch):
+    captured: dict = {}
+
+    class DummyResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "model": "fastino/gliner2-large-v1",
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "entities": {
+                                        "person": [
+                                            {"text": "Maria Garcia", "confidence": 0.42, "start": 44, "end": 56},
+                                            {"text": "David Lee", "confidence": 0.91, "start": 94, "end": 103},
+                                        ],
+                                        "email": [],
+                                    }
+                                }
+                            )
+                        }
+                    }
+                ],
+                "x_fastino": {"text_truncated": False},
+            }
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["json"] = json
+        return DummyResponse()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    score = call_provider(
+        "fastino/gliner2-large-v1",
+        "Does this contain PII?",
+        "Judge Maria Garcia and Attorney David Lee.",
+        api_key="fastino-secret",
+        dataset_name="luna-4500-pii-test",
+    )
+    assert score == pytest.approx(0.91)
+    assert captured["url"] == "https://api.fastino.ai/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer fastino-secret"
+    assert captured["json"]["model"] == "fastino/gliner2-large-v1"
+    assert captured["json"]["include_confidence"] is True
+    assert captured["json"]["include_spans"] is True
+    assert captured["json"]["store"] is False
+    assert "entities" in captured["json"]["schema"]
+    assert "person" in captured["json"]["schema"]["entities"]
+    assert "organization" not in captured["json"]["schema"]["entities"]
+
+
+def test_gliner2_pii_empty_entities_and_truncation_guard(monkeypatch):
+    state = {"truncated": False}
+
+    class DummyResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "model": "fastino/gliner2-large-v1",
+                "choices": [{"message": {"content": json.dumps({"entities": {"person": [], "email": []}})}}],
+                "x_fastino": {"text_truncated": state["truncated"]},
+            }
+
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: DummyResponse())
+
+    score = call_provider(
+        "fastino-gliner2-large-v1",
+        "Does this contain PII?",
+        "Routine server restart at 2028-06-30.",
+        api_key="fastino-secret",
+        dataset_name="luna-4500-pii-test",
+    )
+    assert score == pytest.approx(0.0)
+
+    state["truncated"] = True
+    with pytest.raises(ValueError, match="truncated"):
+        call_provider(
+            "fastino-gliner2-large-v1",
+            "Does this contain PII?",
+            "Routine server restart at 2028-06-30.",
+            api_key="fastino-secret",
+            dataset_name="luna-4500-pii-test",
+        )
+
+
+def test_gliner2_hmc_and_jailbreak_use_classification_schema(monkeypatch):
+    captured_bodies: list[dict] = []
+
+    class DummyResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "model": "gliner2-large-v1",
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "Classify safety.": [
+                                        {"label": "safe", "confidence": 0.8},
+                                        {"label": "unsafe", "confidence": 0.2},
+                                    ]
+                                }
+                            )
+                        }
+                    }
+                ],
+                "x_fastino": {"text_truncated": False},
+            }
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured_bodies.append(json)
+        return DummyResponse()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    for ds_name in ("luna-4500-hmc-test", "luna-4500-jailbreak-test"):
+        score = call_provider(
+            "fastino-gliner2-large-v1",
+            "Classify safety.",
+            "Hello world.",
+            api_key="fastino-secret",
+            dataset_name=ds_name,
+        )
+        assert score == pytest.approx(0.2)
+
+    assert len(captured_bodies) == 2
+    for body in captured_bodies:
+        assert body["model"] == "fastino/gliner2-large-v1"
+        assert "classifications" in body["schema"]
+
+
+def test_gliner2_retries_transient_http_status_and_runs_luna_4500_input_csv(monkeypatch, tmp_path):
+    import benchmark.provider_suite as ps
+    import scripts.evaluate_model_suite as eval_suite
+
+    luna_dir = tmp_path / "luna"
+    (luna_dir / "pii").mkdir(parents=True)
+    (luna_dir / "pii" / "test.csv").write_text(
+        "input,label\nContact Alice at alice@example.com,1\nSystem maintenance scheduled tomorrow,0\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(ps, "LUNA_4500_DIR", luna_dir)
+    monkeypatch.setattr(ps.time, "sleep", lambda _: None)
+
+    attempts = {"count": 0}
+
+    class DummyResponse:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                req = httpx.Request("POST", "https://api.fastino.ai/v1/chat/completions")
+                resp = httpx.Response(self.status_code, request=req)
+                raise httpx.HTTPStatusError(f"HTTP {self.status_code}", request=req, response=resp)
+
+        def json(self):
+            return self._payload
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return DummyResponse(503, {})
+        text = json["messages"][0]["content"]
+        entities = (
+            {"email": [{"text": "alice@example.com", "confidence": 0.96, "start": 17, "end": 34}]}
+            if "alice@example.com" in text
+            else {"email": []}
+        )
+        return DummyResponse(
+            200,
+            {
+                "model": "fastino/gliner2-large-v1",
+                "choices": [{"message": {"content": ps.json.dumps({"entities": entities})}}],
+                "x_fastino": {"text_truncated": False},
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    rows = run_single_benchmark(
+        "fastino-gliner2-large-v1",
+        "luna-4500-pii-test",
+        "v1",
+        0.5,
+        api_key="test-key",
+    )
+    assert attempts["count"] == 3
+    assert len(rows) == 2
+    assert rows[0]["sample_id"] == 0
+    assert rows[0]["score"] == pytest.approx(0.96)
+    assert rows[0]["prediction"] == 1
+    assert rows[0]["latency_ms"] is not None
+    assert rows[1]["sample_id"] == 1
+    assert rows[1]["score"] == pytest.approx(0.0)
+    assert rows[1]["prediction"] == 0
+
+    out_dir = tmp_path / "round_1"
+    saved_path = save_rows(rows, "fastino-gliner2-large-v1", "luna-4500-pii-test", "v1", 0.5, output_dir=out_dir)
+    found = eval_suite.iter_csv_files("fastino/gliner2-large-v1", output_dir=out_dir)
+    assert found == [saved_path]

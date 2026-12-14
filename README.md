@@ -7,6 +7,7 @@ This project benchmarks multiple providers against safety classification dataset
 Supported providers:
 - typesafe.ai
 - fastino.ai
+- fastino-gliner2-large-v1 (`fastino/gliner2-large-v1` via `POST /v1/chat/completions`)
 - laya-ai.com
 - openjev
 - galileo.ai
@@ -22,6 +23,7 @@ Supported datasets:
 - jailbreakhub
 - pii_masking_nano_1k
 - pii_masking_mini_10k
+- luna-4500 (`luna-4500-hmc-train`, `luna-4500-hmc-test`, `luna-4500-jailbreak-train`, `luna-4500-jailbreak-test`, `luna-4500-pii-train`, `luna-4500-pii-test` read directly from `demo-preset-benchmark/4500_train_test/luna/`)
 
 ## Local CPU PII entity benchmark (`POST /pooling`)
 
