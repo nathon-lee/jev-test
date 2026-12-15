@@ -1,1 +1,8 @@
 /data/4500_train_test.zip
+.env
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+demo-preset-benchmark/remaining_5500/
+outputs/remaining_5500_eval/*/*.csv
+

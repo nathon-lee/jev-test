@@ -21,6 +21,11 @@ LUNA_4500_ALL = [
     "luna-4500-pii-train",
     "luna-4500-pii-test",
 ]
+LUNA_REMAINING_5500_ALL = [
+    "luna-remaining-hmc",
+    "luna-remaining-jailbreak",
+    "luna-remaining-pii",
+]
 LUNA_4500_GROUPS = {
     "luna-4500": LUNA_4500_ALL,
     "4500_train_test": LUNA_4500_ALL,
@@ -39,6 +44,15 @@ LUNA_4500_GROUPS = {
     "luna-4500-hmc": ["luna-4500-hmc-train", "luna-4500-hmc-test"],
     "luna-4500-jailbreak": ["luna-4500-jailbreak-train", "luna-4500-jailbreak-test"],
     "luna-4500-pii": ["luna-4500-pii-train", "luna-4500-pii-test"],
+    "remaining-5500": LUNA_REMAINING_5500_ALL,
+    "remaining_5500": LUNA_REMAINING_5500_ALL,
+    "remaining_5500_internal_only": LUNA_REMAINING_5500_ALL,
+    "remaining_5500_internal_only.zip": LUNA_REMAINING_5500_ALL,
+    "workspace/remaining_5500_internal_only.zip": LUNA_REMAINING_5500_ALL,
+    "/workspace/remaining_5500_internal_only.zip": LUNA_REMAINING_5500_ALL,
+    "demo-preset-benchmark/remaining_5500": LUNA_REMAINING_5500_ALL,
+    "luna-remaining-5500": LUNA_REMAINING_5500_ALL,
+    "luna-remaining": LUNA_REMAINING_5500_ALL,
 }
 
 
@@ -103,6 +117,15 @@ def dataset_list(raw_value: str | None) -> list[str]:
         "pii_masking_mini_10k": "pii_masking_mini_10k",
         "pii-masking-mini-10k": "pii_masking_mini_10k",
         "ai4privacy/pii-masking-mini-10k": "pii_masking_mini_10k",
+        "hmc_1508": "luna-remaining-hmc",
+        "hmc_1508.csv": "luna-remaining-hmc",
+        "remaining-5500-hmc": "luna-remaining-hmc",
+        "jailbreak_1508": "luna-remaining-jailbreak",
+        "jailbreak_1508.csv": "luna-remaining-jailbreak",
+        "remaining-5500-jailbreak": "luna-remaining-jailbreak",
+        "pii_2484": "luna-remaining-pii",
+        "pii_2484.csv": "luna-remaining-pii",
+        "remaining-5500-pii": "luna-remaining-pii",
     }
     names: list[str] = []
     for part in raw_value.split(","):
@@ -127,6 +150,10 @@ def main() -> None:
     parser.add_argument("--prompt-versions", default="v1,v2", help="Comma-separated prompt versions: v1,v2")
     parser.add_argument("--thresholds", default="0.5,0.6,0.7,0.8", help="Comma-separated thresholds")
     parser.add_argument("--max-workers", type=int, default=1, help="Number of benchmark combinations to run in parallel")
+    parser.add_argument("--row-workers", type=int, default=1, help="Number of rows to evaluate concurrently per benchmark combination")
+    parser.add_argument("--timeout", type=float, default=90.0, help="HTTP request timeout in seconds")
+    parser.add_argument("--allow-sample-errors", action="store_true", help="Do not fail the entire run when individual rows fail (e.g. input_too_long); errors remain recorded in CSV")
+    parser.add_argument("--skip-existing", action="store_true", help="Skip tasks whose output CSV already exists with matching row count")
     parser.add_argument("--limit", type=int, default=None, help="Optional limit for rows per dataset")
     parser.add_argument("--output-dir", type=Path, default=None, help="Optional output root; results use provider subdirectories (default: outputs)")
     parser.add_argument("--env-file", type=Path, default=None, help="Optional .env file to load before resolving provider credentials")
@@ -144,12 +171,15 @@ def main() -> None:
     thresholds = parse_thresholds(args.thresholds)
     if args.max_workers < 1:
         parser.error("--max-workers must be >= 1")
+    if args.row_workers < 1:
+        parser.error("--row-workers must be >= 1")
 
     print("Providers:", providers)
     print("Datasets:", datasets)
     print("Prompt versions:", prompt_versions)
     print("Thresholds:", thresholds)
     print("Max workers:", args.max_workers)
+    print("Row workers:", args.row_workers)
 
     tasks: list[tuple[str, str, str, float]] = []
     for provider in providers:
@@ -160,6 +190,12 @@ def main() -> None:
 
     def run_task(task: tuple[str, str, str, float]) -> tuple[Path, int]:
         provider, dataset, prompt_version, threshold = task
+        if args.skip_existing:
+            out_root = Path("outputs") if args.output_dir is None else args.output_dir
+            candidate = out_root / normalize_provider_name(provider) / f"{dataset}_{prompt_version}_t{threshold}.csv"
+            if candidate.exists() and candidate.stat().st_size > 100:
+                print(f"\n=== SKIP EXISTING: {candidate} ===")
+                return candidate, -1
         print(f"\n=== {provider} | {dataset} | {prompt_version} | threshold={threshold} ===")
         rows = run_single_benchmark(
             provider_name=provider,
@@ -170,6 +206,8 @@ def main() -> None:
             api_key=args.api_key,
             base_url=args.base_url,
             debug=args.debug,
+            row_workers=args.row_workers,
+            timeout=args.timeout,
         )
         saved_path = save_rows(rows, provider, dataset, prompt_version, threshold, output_dir=args.output_dir)
         error_count = sum(bool(row.get("error")) for row in rows)
@@ -178,9 +216,10 @@ def main() -> None:
                 f"Saved: {saved_path} (rows={len(rows)}, "
                 f"valid={len(rows) - error_count}, error={error_count})"
             )
-            raise RuntimeError(
-                f"{error_count}/{len(rows)} samples failed; inspect the error column in {saved_path}."
-            )
+            if not args.allow_sample_errors:
+                raise RuntimeError(
+                    f"{error_count}/{len(rows)} samples failed; inspect the error column in {saved_path}."
+                )
         return saved_path, len(rows)
 
     failures: list[tuple[tuple[str, str, str, float], Exception]] = []

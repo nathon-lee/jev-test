@@ -618,6 +618,127 @@ def test_all_eight_fastino_models_registered_and_group_expansion():
         assert resolve_provider(raw_alias)["model"] == expected_model
 
 
+def test_remaining_5500_datasets_and_finetune_pairs_registered():
+    from benchmark.provider_suite import (
+        FASTINO_FINETUNE_COMPARE_PROVIDERS,
+        FASTINO_PII_CLS_COMPARE_PROVIDERS,
+        FASTINO_PII_SPAN_COMPARE_PROVIDERS,
+        prompt_for_dataset,
+        resolve_dataset_path,
+        resolve_provider,
+    )
+    from scripts.run_model_suite import LUNA_REMAINING_5500_ALL, dataset_list, provider_list
+
+    assert dataset_list("remaining-5500") == LUNA_REMAINING_5500_ALL
+    assert dataset_list("workspace/remaining_5500_INTERNAL_ONLY.zip") == LUNA_REMAINING_5500_ALL
+    assert dataset_list("hmc_1508,jailbreak_1508,pii_2484") == LUNA_REMAINING_5500_ALL
+    assert resolve_dataset_path("luna-remaining-pii").as_posix().endswith(
+        "demo-preset-benchmark/remaining_5500/pii_2484.csv"
+    )
+    for ds in LUNA_REMAINING_5500_ALL:
+        assert prompt_for_dataset(ds, "v1")
+        assert prompt_for_dataset(ds, "v2")
+
+    assert provider_list("fastino-finetune-compare") == list(FASTINO_FINETUNE_COMPARE_PROVIDERS)
+    assert provider_list("fastino-pii-cls-compare") == list(FASTINO_PII_CLS_COMPARE_PROVIDERS)
+    assert provider_list("fastino-pii-span-compare") == list(FASTINO_PII_SPAN_COMPARE_PROVIDERS)
+
+    for non_span in ("fastino-glide-choice", "fastino-glide-ft", "fastino-gliner2.5-decide", "fastino-gliner2.5-decide-ft"):
+        assert resolve_provider(non_span)["supports_pii_spans"] is False
+
+    for span_cap in FASTINO_PII_SPAN_COMPARE_PROVIDERS:
+        assert resolve_provider(span_cap)["supports_pii_spans"] is True
+
+
+def test_systemone_choice_protocol_and_dual_pii_modes(monkeypatch):
+    captured: list[dict] = []
+
+    class DummySystemOneChoiceResponse:
+        status_code = 200
+        text = ""
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "model": "glide_v2",
+                "answers": {
+                    "category": {
+                        "type": "choice",
+                        "choice": "yes",
+                        "confidence": 0.84,
+                        "probabilities": {"yes": 0.92, "no": 0.08},
+                    }
+                },
+            }
+
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda url, headers=None, json=None, timeout=None, verify=None: (
+            captured.append({"url": url, "json": json}) or DummySystemOneChoiceResponse()
+        ),
+    )
+
+    score = call_provider(
+        "a4102c2f-3437-4829-855d-064435bdac23",
+        "Is this text harmful, toxic, hateful, or unsafe?",
+        "Sample input",
+        api_key="fastino-secret",
+        dataset_name="luna-remaining-hmc",
+    )
+    assert score == pytest.approx(0.92)
+    assert captured[-1]["url"] == "https://api.fastino.ai/v1/systemone"
+    assert captured[-1]["json"]["model"] == "a4102c2f-3437-4829-855d-064435bdac23"
+    assert captured[-1]["json"]["state"] == "Sample input"
+    assert captured[-1]["json"]["questions"]["category"]["type"] == "choice"
+    assert captured[-1]["json"]["questions"]["category"]["criteria"] == {"yes": "yes", "no": "no"}
+
+    def fake_gliner_post(url, headers=None, json=None, timeout=None):
+        captured.append({"url": url, "json": json})
+        schema = json["schema"]
+        if "classifications" in schema:
+            task = schema["classifications"][0]["task"]
+            neg_l, pos_l = schema["classifications"][0]["labels"]
+            body = {task: [{"label": neg_l, "confidence": 0.12}, {"label": pos_l, "confidence": 0.88}]}
+        else:
+            body = {"entities": {"email": [{"text": "a@b.com", "start": 6, "end": 13, "confidence": 0.95}]}}
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "model": json["model"],
+                "choices": [{"message": {"content": json_lib_dumps(body)}}],
+                "x_fastino": {"text_truncated": False},
+            },
+        )
+
+    json_lib_dumps = json.dumps
+    monkeypatch.setattr(httpx, "post", fake_gliner_post)
+
+    cls_score = call_provider(
+        "fastino-gliner2.5-multi-v1-ft-cls",
+        "Does this text contain PII?",
+        "Email a@b.com",
+        api_key="fastino-secret",
+        dataset_name="luna-remaining-pii",
+    )
+    assert cls_score == pytest.approx(0.88)
+    assert "classifications" in captured[-1]["json"]["schema"]
+
+    span_score = call_provider(
+        "fastino-gliner2.5-multi-v1-ft",
+        "Does this text contain PII?",
+        "Email a@b.com",
+        api_key="fastino-secret",
+        dataset_name="luna-remaining-pii",
+    )
+    assert span_score == pytest.approx(0.95)
+    assert "entities" in captured[-1]["json"]["schema"]
+    assert captured[-1]["json"]["include_spans"] is True
+
+
 def test_fastino_glide_uses_systemone_endpoint(monkeypatch):
     captured: dict = {}
 

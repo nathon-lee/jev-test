@@ -16,6 +16,12 @@ Supported providers:
   - `fastino-gliner2-large-v1` (`fastino/gliner2-large-v1` via `POST /v1/chat/completions`)
   - `fastino-gliner2-multi-v1` (`fastino/gliner2-multi-v1` via `POST /v1/chat/completions`)
   - `fastino-gliner2-multi-large-v1` (`fastino/gliner2-multi-large-v1` via `POST /v1/chat/completions`)
+- Fastino 5-pair baseline vs. fine-tuned suite (`--providers fastino-finetune-compare`, plus `--providers fastino-pii-cls-compare` for PII binary classification on span-capable models):
+  - `fastino-glide-choice` (`fastino/glide`) → `fastino-glide-ft` (`a4102c2f-3437-4829-855d-064435bdac23`)
+  - `fastino-gliner2.5-decide` → `fastino-gliner2.5-decide-ft` (`3f061b56-97ac-4883-814a-56f3ebf86d69`)
+  - `fastino-gliner2.5-multi-v1` → `fastino-gliner2.5-multi-v1-ft` (`f29a9e94-7faf-4e42-aea8-468218b79c26`)
+  - `fastino-gliner2.5-base-v1` → `fastino-gliner2.5-base-v1-ft` (`3381df76-20ed-42a3-8d2c-bd279cd9bae0`)
+  - `fastino-gliner2-multi-large-v1` → `fastino-gliner2-multi-large-v1-ft` (`fc6f5f98-d4a9-463a-a31e-48bb7221d0f7`)
 - laya-ai.com
 - openjev
 - galileo.ai
@@ -32,6 +38,7 @@ Supported datasets:
 - pii_masking_nano_1k
 - pii_masking_mini_10k
 - luna-4500 (`luna-4500-hmc-train`, `luna-4500-hmc-test`, `luna-4500-jailbreak-train`, `luna-4500-jailbreak-test`, `luna-4500-pii-train`, `luna-4500-pii-test` read directly from `demo-preset-benchmark/4500_train_test/luna/`)
+- remaining-5500 (`luna-remaining-hmc`, `luna-remaining-jailbreak`, `luna-remaining-pii` read from `demo-preset-benchmark/remaining_5500/` or extracted on demand from `remaining_5500_INTERNAL_ONLY.zip`)
 
 ## Local CPU PII entity benchmark (`POST /pooling`)
 
