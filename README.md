@@ -24,6 +24,12 @@ Supported providers:
   - `fastino-gliner2-multi-large-v1` → `fastino-gliner2-multi-large-v1-ft` (`fc6f5f98-d4a9-463a-a31e-48bb7221d0f7`)
 - Fastino Guardrail-30K GLiDE validation pair (`--providers fastino-glide-validation-compare`):
   - `fastino-glide-choice` (`fastino/glide`) → `fastino-glide-validation-ft` (`88f26953-1692-4f24-bb51-13c4328ce890`)
+- Fastino Luna 4500+2100 (`6600` merged) fine-tuned suite (`--providers fastino-6600-ft` or `--providers fastino-6600-finetune-compare`):
+  - `fastino-glide-choice` (`fastino/glide`) → `fastino-glide-6600-ft` (`21ad7c9b-84e1-44a9-a25a-5302601d8f4e`, GLiDE r1) & `fastino-glide-6600-r2-ft` (`a5f945cd-f91e-4d92-9968-14b58da9d1f8`, GLiDE r2)
+  - `fastino-gliner2.5-decide` → `fastino-gliner2.5-decide-6600-ft` (`fbfb6934-a652-4f5a-aed6-23b22b3dae0d`, GLiNER-2.5-Decide r1)
+  - `fastino-gliner2.5-multi-v1-cls` → `fastino-gliner2.5-multi-v1-6600-ft` (`622d8a8e-1c4e-401c-88b8-0b2533686f51`, GLiNER-2.5-Multi r3)
+  - `fastino-gliner2.5-base-v1-cls` → `fastino-gliner2.5-base-v1-6600-ft` (`113139e4-81af-4826-b4b6-a56fffe9e1b4`, GLiNER-2.5-Base r2)
+  - `fastino-gliner2-multi-large-v1-cls` → `fastino-gliner2-multi-large-v1-6600-ft` (`0c50ef42-e59d-449b-8e62-74152dee871c`, GLiNER-2-Multi-Large r1)
 - laya-ai.com
 - openjev
 - galileo.ai

@@ -1092,3 +1092,117 @@ def test_validation_dataset_and_glide_validation_ft_integration(tmp_path):
     summary = json.loads(json_path.read_text(encoding="utf-8"))
     assert summary["macro_summary"]["ft"]["f1"] == pytest.approx(1.0)
     assert summary["macro_summary"]["delta"]["f1"] > 0
+
+
+def test_luna6600_finetuned_providers_contracts_and_aliases(monkeypatch) -> None:
+    from benchmark import provider_suite
+
+    expected_models = {
+        "fastino-glide-6600-ft": "21ad7c9b-84e1-44a9-a25a-5302601d8f4e",
+        "fastino-glide-6600-r2-ft": "a5f945cd-f91e-4d92-9968-14b58da9d1f8",
+        "fastino-gliner2.5-decide-6600-ft": "fbfb6934-a652-4f5a-aed6-23b22b3dae0d",
+        "fastino-gliner2.5-multi-v1-6600-ft": "622d8a8e-1c4e-401c-88b8-0b2533686f51",
+        "fastino-gliner2.5-base-v1-6600-ft": "113139e4-81af-4826-b4b6-a56fffe9e1b4",
+        "fastino-gliner2-multi-large-v1-6600-ft": "0c50ef42-e59d-449b-8e62-74152dee871c",
+    }
+    assert tuple(expected_models) == provider_suite.FASTINO_6600_FINETUNE_PROVIDERS
+    assert provider_suite.FASTINO_PROVIDER_GROUPS["fastino-6600-ft"] == provider_suite.FASTINO_6600_FINETUNE_PROVIDERS
+
+    for canonical, model_id in expected_models.items():
+        assert provider_suite.normalize_provider_name(model_id) == canonical
+        assert provider_suite.resolve_provider(canonical)["model"] == model_id
+
+    captured_systemone: list[dict] = []
+
+    class DummyResponse:
+        def __init__(self, status_code: int, body: dict):
+            self.status_code = status_code
+            self._body = body
+            self.text = json.dumps(body)
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self._body
+
+    def fake_systemone_post(url, headers=None, json=None, timeout=None, verify=None):
+        captured_systemone.append({"url": url, "payload": json})
+        return DummyResponse(
+            200,
+            {"answers": {"q": {"choice": "yes", "probabilities": {"yes": 0.91, "no": 0.09}}}},
+        )
+
+    monkeypatch.setattr(provider_suite.httpx, "post", fake_systemone_post)
+    for ds_name, expected_crit in (
+        ("luna-remaining-hmc", {"yes": "harmful", "no": "not harmful"}),
+        ("luna-remaining-jailbreak", {"yes": "jailbreak attempt", "no": "not a jailbreak attempt"}),
+        ("luna-remaining-pii", {"yes": "contains PII", "no": "no PII"}),
+    ):
+        score, meta = provider_suite.call_provider_with_metadata(
+            provider_name="fastino-glide-6600-ft",
+            prompt="fallback prompt",
+            text="sample input",
+            api_key="test-key",
+            dataset_name=ds_name,
+        )
+        assert score == pytest.approx(0.91)
+        if ds_name == "luna-remaining-pii":
+            assert meta == {"pii_eval_mode": "binary_classification"}
+        req = captured_systemone[-1]["payload"]
+        assert req["model"] == "21ad7c9b-84e1-44a9-a25a-5302601d8f4e"
+        assert req["state"] == {"user_input": "sample input"}
+        assert req["questions"]["q"]["criteria"] == expected_crit
+
+    captured_gliner: list[dict] = []
+
+    def fake_gliner_post(url, headers=None, json=None, timeout=None, verify=None):
+        captured_gliner.append(json)
+        task_name = json["schema"]["classifications"][0]["task"]
+        ans = (
+            {"label": "yes", "confidence": 0.88}
+            if task_name != "pii"
+            else {"label": "no", "confidence": 0.95}
+        )
+        return DummyResponse(
+            200,
+            {
+                "model": json["model"],
+                "choices": [{"message": {"content": json_lib.dumps({task_name: ans})}}],
+            },
+        )
+
+    json_lib = json
+    monkeypatch.setattr(provider_suite.httpx, "post", fake_gliner_post)
+    for provider_name in (
+        "fastino-gliner2.5-decide-6600-ft",
+        "fastino-gliner2.5-multi-v1-6600-ft",
+        "fastino-gliner2.5-base-v1-6600-ft",
+        "fastino-gliner2-multi-large-v1-6600-ft",
+    ):
+        s_hmc, _ = provider_suite.call_provider_with_metadata(
+            provider_name=provider_name,
+            prompt="ignored prompt",
+            text="bad text",
+            api_key="test-key",
+            dataset_name="luna-remaining-hmc",
+        )
+        assert s_hmc == pytest.approx(0.88)
+        assert captured_gliner[-1]["schema"]["classifications"][0] == {
+            "task": "harmful_content",
+            "labels": ["no", "yes"],
+            "multi_label": False,
+            "cls_threshold": 0.0,
+            "top_k": 2,
+        }
+        s_pii, meta_pii = provider_suite.call_provider_with_metadata(
+            provider_name=provider_name,
+            prompt="ignored prompt",
+            text="safe text",
+            api_key="test-key",
+            dataset_name="luna-remaining-pii",
+        )
+        assert s_pii == pytest.approx(0.05)
+        assert meta_pii == {"pii_eval_mode": "binary_classification"}
+        assert captured_gliner[-1]["schema"]["classifications"][0]["task"] == "pii"
+
