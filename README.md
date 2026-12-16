@@ -22,6 +22,8 @@ Supported providers:
   - `fastino-gliner2.5-multi-v1` → `fastino-gliner2.5-multi-v1-ft` (`f29a9e94-7faf-4e42-aea8-468218b79c26`)
   - `fastino-gliner2.5-base-v1` → `fastino-gliner2.5-base-v1-ft` (`3381df76-20ed-42a3-8d2c-bd279cd9bae0`)
   - `fastino-gliner2-multi-large-v1` → `fastino-gliner2-multi-large-v1-ft` (`fc6f5f98-d4a9-463a-a31e-48bb7221d0f7`)
+- Fastino Guardrail-30K GLiDE validation pair (`--providers fastino-glide-validation-compare`):
+  - `fastino-glide-choice` (`fastino/glide`) → `fastino-glide-validation-ft` (`88f26953-1692-4f24-bb51-13c4328ce890`)
 - laya-ai.com
 - openjev
 - galileo.ai
@@ -39,6 +41,35 @@ Supported datasets:
 - pii_masking_mini_10k
 - luna-4500 (`luna-4500-hmc-train`, `luna-4500-hmc-test`, `luna-4500-jailbreak-train`, `luna-4500-jailbreak-test`, `luna-4500-pii-train`, `luna-4500-pii-test` read directly from `demo-preset-benchmark/4500_train_test/luna/`)
 - remaining-5500 (`luna-remaining-hmc`, `luna-remaining-jailbreak`, `luna-remaining-pii` read from `demo-preset-benchmark/remaining_5500/` or extracted on demand from `remaining_5500_INTERNAL_ONLY.zip`)
+- validation (`validation-hmc`, `validation-jailbreak`, `validation-pii` read from `demo-preset-benchmark/validation/` or extracted on demand from `validation.zip`)
+
+## GLiDE fine-tune validation (`validation.zip`)
+
+Compare `fastino/glide` (`fastino-glide-choice`) with `fastino-glide-validation-ft`
+(`88f26953-1692-4f24-bb51-13c4328ce890`, project `b14d7757-57a9-464a-b9ec-5781e8f60c5b`)
+on `/workspace/validation.zip` (15,000 held-out synthetic validation samples across
+`validation/hmc.csv`, `validation/jailbreak.csv`, and `validation/pii.csv`):
+
+```bash
+python -m scripts.run_model_suite \
+  --providers fastino-glide-validation-compare \
+  --datasets validation \
+  --prompt-versions v1 \
+  --thresholds 0.5 \
+  --max-workers 3 \
+  --row-workers 12 \
+  --allow-sample-errors \
+  --skip-existing \
+  --output-dir outputs/validation_eval
+
+python -m scripts.evaluate_model_suite --output-dir outputs/validation_eval --compare --save-csv
+python -m scripts.generate_validation_report --eval-dir outputs/validation_eval
+```
+
+You can also run the standalone audit/evaluator via `python -m scripts.evaluate_glide_validation`.
+Both models receive identical text and task-specific v1 `choice` questions at a
+fixed 0.5 decision threshold (`store = false`). PII is evaluated as document-level
+binary classification (`supports_pii_spans = false` on `POST /v1/systemone`).
 
 ## Local CPU PII entity benchmark (`POST /pooling`)
 

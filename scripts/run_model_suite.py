@@ -26,6 +26,11 @@ LUNA_REMAINING_5500_ALL = [
     "luna-remaining-jailbreak",
     "luna-remaining-pii",
 ]
+VALIDATION_ALL = [
+    "validation-hmc",
+    "validation-jailbreak",
+    "validation-pii",
+]
 LUNA_4500_GROUPS = {
     "luna-4500": LUNA_4500_ALL,
     "4500_train_test": LUNA_4500_ALL,
@@ -53,6 +58,11 @@ LUNA_4500_GROUPS = {
     "demo-preset-benchmark/remaining_5500": LUNA_REMAINING_5500_ALL,
     "luna-remaining-5500": LUNA_REMAINING_5500_ALL,
     "luna-remaining": LUNA_REMAINING_5500_ALL,
+    "validation": VALIDATION_ALL,
+    "validation.zip": VALIDATION_ALL,
+    "workspace/validation.zip": VALIDATION_ALL,
+    "/workspace/validation.zip": VALIDATION_ALL,
+    "demo-preset-benchmark/validation": VALIDATION_ALL,
 }
 
 

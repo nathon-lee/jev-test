@@ -4,5 +4,8 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 demo-preset-benchmark/remaining_5500/
+demo-preset-benchmark/validation/
 outputs/remaining_5500_eval/*/*.csv
+outputs/validation_eval/*/*.csv
+outputs/glide_validation/
 
