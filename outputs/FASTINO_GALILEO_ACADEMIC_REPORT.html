@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fastino 与 Galileo 安全护栏微调平台实证对比与方法学研究报告（3页动态重构版）</title>
+<style>
+  :root {
+    --bg: #edf1f6;
+    --paper: #ffffff;
+    --ink: #121c2a;
+    --ink-muted: #4a586b;
+    --ink-faint: #748296;
+    --border: #d6dfe9;
+    --border-strong: #b2bfce;
+    --primary: #14497e;
+    --primary-soft: #ecf4fc;
+    --fastino: #0b65b8;
+    --fastino-soft: #e6f1fc;
+    --galileo: #9a3412;
+    --galileo-soft: #fef0ea;
+    --good: #127346;
+    --good-soft: #e7f7ef;
+    --warn: #b45309;
+    --warn-soft: #fef6e5;
+    --bad: #b91c1c;
+    --bad-soft: #fdecec;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13.2px/1.52 var(--sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Sticky Control Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(18, 28, 42, 0.96);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    padding: 8px 16px;
+  }
+  .topbar-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 13.2px;
+  }
+  .brand-pill {
+    font-family: var(--mono);
+    font-size: 10.8px;
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .page-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .page-btn {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.07);
+    color: #dbe4ef;
+    padding: 5px 11px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .page-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+  .page-btn.active {
+    background: #2563eb;
+    border-color: #60a5fa;
+    color: #fff;
+    box-shadow: 0 0 0 2px rgba(96,165,250,0.25);
+  }
+  .toolbar-right { display: flex; align-items: center; gap: 7px; }
+  .tool-btn {
+    border: 1px solid rgba(255,255,255,0.24);
+    background: transparent;
+    color: #e2e8f0;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 11.8px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tool-btn:hover { background: rgba(255,255,255,0.12); }
+  .tool-btn.primary { background: #10b981; border-color: #34d399; color: #052e16; }
+  .progress-track {
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    margin-top: 7px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 33.33%;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Main 3-Page Stage */
+  main.stage {
+    max-width: 1140px;
+    margin: 16px auto 40px;
+    padding: 0 14px;
+  }
+  .page-sheet {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 28px 18px;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.055);
+    display: none;
+    animation: fadeSlide 0.22s ease-out;
+  }
+  .page-sheet.active { display: block; }
+  body.all-pages .page-sheet { display: block; margin-bottom: 22px; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .sheet-running-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+  }
+  .sheet-footer {
+    margin-top: 11px;
+    padding-top: 7px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.8px;
+    color: var(--ink-faint);
+  }
+  .page-pager-inline { display: flex; gap: 8px; }
+  .mini-nav-btn {
+    border: 1px solid var(--border-strong);
+    background: #f8fafc;
+    color: var(--primary);
+    font-size: 11.2px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .mini-nav-btn:hover { background: var(--primary-soft); }
+
+  /* Academic Title & Headings */
+  .title-block {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 8px;
+    margin-bottom: 9px;
+  }
+  h1.paper-title {
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.26;
+    margin: 0 0 3px;
+    color: #0b1320;
+  }
+  .paper-sub { font-size: 12.2px; color: var(--ink-muted); margin: 0; }
+  h2.sec-head {
+    font-family: var(--serif);
+    font-size: 14.8px;
+    font-weight: 700;
+    color: #0f1c2e;
+    margin: 10px 0 7px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--border-strong);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sec-hint {
+    font-family: var(--sans);
+    font-size: 10.8px;
+    font-weight: 600;
+    color: var(--primary);
+    background: var(--primary-soft);
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+
+  /* Abstract & KPIs */
+  .abstract-compact {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.48;
+    margin-bottom: 9px;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+  .kpi-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    background: #fff;
+  }
+  .kpi-card.fastino { border-top: 3px solid var(--fastino); }
+  .kpi-card.galileo { border-top: 3px solid var(--galileo); }
+  .kpi-card.bad { border-top: 3px solid var(--bad); }
+  .kpi-card.good { border-top: 3px solid var(--good); }
+  .kpi-lbl { font-size: 10.8px; color: var(--ink-muted); font-weight: 600; }
+  .kpi-num { font-family: var(--serif); font-size: 17.5px; font-weight: 700; margin: 2px 0; color: var(--ink); }
+  .kpi-desc { font-size: 10.5px; color: var(--ink-faint); line-height: 1.3; }
+
+  /* Common UI Elements */
+  .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .badge.fastino { background: var(--fastino-soft); color: var(--fastino); border: 1px solid #b8d8f8; }
+  .badge.galileo { background: var(--galileo-soft); color: var(--galileo); border: 1px solid #f7c7b2; }
+  .badge.good { background: var(--good-soft); color: var(--good); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  code { font-family: var(--mono); font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
+
+  .pill-bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pill {
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--ink-muted);
+    padding: 2.5px 8.5px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .pill:hover { border-color: var(--primary); color: var(--primary); }
+  .pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  /* Head-to-Head Card (Page 1 Centerpiece) */
+  .h2h-card {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: 6px;
+    padding: 9px 12px;
+    background: #fcfdff;
+    margin-bottom: 9px;
+  }
+  .h2h-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .task-battle {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 9px;
+    background: #fff;
+  }
+  .tb-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 11.8px;
+    margin-bottom: 5px;
+  }
+  .vs-row { margin-bottom: 5px; }
+  .vs-lbl {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.8px;
+    margin-bottom: 2px;
+  }
+  .vs-track {
+    height: 9px;
+    background: #edf2f7;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .vs-fill-f { height: 100%; background: linear-gradient(90deg, #0b65b8, #2563eb); transition: width 0.35s ease; }
+  .vs-fill-g { height: 100%; background: linear-gradient(90deg, #c2410c, #ea580c); transition: width 0.35s ease; }
+  .vs-fill-g2 { height: 100%; background: #fdba74; transition: width 0.35s ease; }
+
+  /* Architecture Explorer (Page 1 Bottom) */
+  .arch-explorer {
+    display: grid;
+    grid-template-columns: 1.42fr 1fr;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #fcfdff;
+  }
+  .arch-svg-wrap svg { width: 100%; height: auto; display: block; }
+  .arch-node { cursor: pointer; transition: all 0.16s ease; }
+  .arch-node:hover rect { filter: brightness(0.97); stroke-width: 2.1px; }
+  .arch-node.selected rect { stroke-width: 2.5px; filter: drop-shadow(0 2px 4px rgba(15, 108, 189, 0.22)); }
+  @keyframes dashFlow { to { stroke-dashoffset: -18; } }
+  .flow-line { stroke-dasharray: 6 3; animation: dashFlow 1.1s linear infinite; }
+  .arch-inspector {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .insp-title { font-family: var(--serif); font-weight: 700; font-size: 13px; margin: 3px 0 4px; }
+  .insp-body { font-size: 11.5px; line-height: 1.44; color: var(--ink-muted); margin-bottom: 6px; }
+  .insp-code {
+    background: #131c28;
+    color: #e2e8f0;
+    font: 10.4px/1.38 var(--mono);
+    padding: 6px 8px;
+    border-radius: 4px;
+    overflow-x: auto;
+    margin: 0;
+  }
+
+  /* Booktabs */
+  table.booktabs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.3px;
+    border-top: 2px solid #16202e;
+    border-bottom: 2px solid #16202e;
+  }
+  table.booktabs th {
+    padding: 4.5px 7px;
+    text-align: left;
+    font-weight: 700;
+    background: #f8fafc;
+    border-bottom: 1px solid #475569;
+    white-space: nowrap;
+  }
+  table.booktabs td {
+    padding: 4.2px 7px;
+    border-bottom: 1px solid #edf1f6;
+    vertical-align: middle;
+  }
+  table.booktabs th.num, table.booktabs td.num { text-align: right; }
+  table.booktabs tr.hl { background: #f1f7fe; font-weight: 600; }
+  table.booktabs tr.danger { background: #fff5f5; }
+  .delta-pos { color: var(--good); font-weight: 700; }
+  .delta-neg { color: var(--bad); font-weight: 700; }
+
+  /* Page 2 Galileo Three-Stage Diagnostics & Stacking */
+  .sim-card {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--galileo);
+    border-radius: 6px;
+    padding: 9px 12px;
+    background: #fff;
+    margin-bottom: 9px;
+  }
+  .sim-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 6px 0 8px;
+    padding: 6px 9px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+  }
+  .funnel-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .stage-box {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 8px;
+    background: #fcfdff;
+    transition: all 0.22s ease;
+  }
+  .stage-box.alert-stage { border-color: #f87171; background: #fff5f5; }
+  .stage-box.warn-stage { border-color: #fbbf24; background: #fffbeb; }
+  .stage-box.good-stage { border-color: #6ee7b7; background: #f0fdf4; }
+  .stage-step { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
+  .stage-name { font-weight: 700; font-size: 11.6px; margin: 2px 0 4px; }
+  .stage-bar-bg {
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    margin-bottom: 4px;
+  }
+  .bar-pos { background: #dc2626; height: 100%; transition: width 0.35s ease; }
+  .bar-neg { background: #2563eb; height: 100%; transition: width 0.35s ease; }
+  .stage-stat { font-family: var(--mono); font-size: 10.6px; color: var(--ink-muted); line-height: 1.35; }
+
+  .sim-verdict-banner {
+    display: grid;
+    grid-template-columns: 1.38fr 1fr;
+    gap: 9px;
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 10px;
+    font-size: 11.6px;
+  }
+  .metric-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; text-align: center; }
+  .m-chip { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 4px 5px; }
+  .m-chip .k { font-size: 9.8px; color: var(--ink-faint); display: block; }
+  .m-chip .v { font-family: var(--mono); font-size: 12.2px; font-weight: 700; }
+
+  /* Stacking Calculator */
+  .stack-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1.25fr;
+    gap: 11px;
+    align-items: center;
+  }
+  .rule-toggles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 5px; }
+  .rule-chk {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+    font-size: 11.2px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .rule-chk input { accent-color: var(--galileo); cursor: pointer; }
+  .gauge-row { margin-bottom: 6px; }
+  .gauge-head { display: flex; justify-content: space-between; font-size: 11.2px; font-weight: 600; margin-bottom: 2px; }
+  .gauge-track { height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; }
+  .gauge-fill { height: 100%; border-radius: 5px; transition: width 0.32s ease, background-color 0.22s; }
+  .drift-strip {
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  /* Page 3 Fastino Scaling, Polarity & SOP */
+  .fastino-card {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--fastino);
+    border-radius: 6px;
+    padding: 9px 12px;
+    background: #fff;
+    margin-bottom: 9px;
+  }
+  .b-row {
+    display: grid;
+    grid-template-columns: 205px 1fr 125px;
+    gap: 9px;
+    align-items: center;
+    padding: 3.5px 0;
+    border-bottom: 1px dashed #eef2f7;
+    font-size: 11.4px;
+  }
+  .b-row:last-child { border-bottom: none; }
+  .b-track { position: relative; height: 13px; background: #f1f5f9; border-radius: 7px; overflow: hidden; }
+  .b-base { position: absolute; top: 0; left: 0; bottom: 0; background: #cbd5e1; border-radius: 7px; transition: width 0.35s ease; }
+  .b-ft { position: absolute; top: 2px; left: 0; bottom: 2px; background: linear-gradient(90deg, #0b65b8, #2563eb); border-radius: 5px; transition: width 0.38s ease; }
+  .b-ft.warn-bar { background: linear-gradient(90deg, #d97706, #f59e0b); }
+  .b-val { font-family: var(--mono); font-size: 11px; text-align: right; white-space: nowrap; }
+
+  .polarity-grid { display: grid; grid-template-columns: 1.12fr 1fr; gap: 10px; align-items: stretch; }
+  .probe-box { border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; background: #f8fafc; font-size: 11.2px; }
+
+  .sop-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sop-mini { border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; background: #fcfdff; }
+  .sop-mini h4 { margin: 0 0 4px; font-family: var(--serif); font-size: 12.6px; }
+  .sop-mini ul { margin: 0; padding-left: 15px; font-size: 11.2px; line-height: 1.42; }
+  .sop-mini li { margin-bottom: 2.5px; }
+
+  @media (max-width: 900px) {
+    .kpi-row, .funnel-grid, .h2h-grid { grid-template-columns: repeat(2, 1fr); }
+    .arch-explorer, .stack-grid, .polarity-grid, .sop-dual, .sim-verdict-banner, .drift-strip { grid-template-columns: 1fr; }
+    .b-row { grid-template-columns: 145px 1fr 110px; }
+  }
+
+  /* Strict 3-Page A4 Print Specification */
+  @page { size: A4 portrait; margin: 7.5mm 9.5mm; }
+  @media print {
+    html, body { background: #fff !important; font-size: 10px !important; line-height: 1.35 !important; }
+    .topbar, .page-pager-inline, .no-print { display: none !important; }
+    main.stage { max-width: none; margin: 0; padding: 0; }
+    .page-sheet {
+      display: block !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page-sheet:last-child { page-break-after: auto; break-after: auto; }
+    h1.paper-title { font-size: 16.5px !important; }
+    h2.sec-head { font-size: 12.5px !important; margin: 6px 0 4px !important; }
+    .kpi-num { font-size: 14.5px !important; }
+    table.booktabs { font-size: 9.5px !important; }
+    table.booktabs th, table.booktabs td { padding: 2.6px 4.5px !important; }
+    .sim-card, .fastino-card, .h2h-card, .arch-explorer, .sop-mini { padding: 5px 8px !important; margin-bottom: 5px !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-pill">REFACTORED 3-PAGE EDITION</span>
+      <span>Fastino vs. Galileo 护栏微调平台同集正面交锋与方法学报告</span>
+    </div>
+    <nav class="page-nav" aria-label="页码导航">
+      <button class="page-btn active" onclick="goToPage(1)" id="nav-p1">P1 · 同集巅峰对决与架构探针</button>
+      <button class="page-btn" onclick="goToPage(2)" id="nav-p2">P2 · Galileo 三阶段排障与耦合模拟</button>
+      <button class="page-btn" onclick="goToPage(3)" id="nav-p3">P3 · Fastino 规模律与 SOP</button>
+    </nav>
+    <div class="toolbar-right">
+      <button class="tool-btn" id="mode-btn" onclick="toggleAllPages()">切换：三页连排视图</button>
+      <button class="tool-btn primary" onclick="window.print()">导出 3 页 A4 PDF</button>
+    </div>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="prog-bar"></div></div>
+</header>
+
+<main class="stage">
+
+  <!-- ==================== PAGE 1 / 3 ==================== -->
+  <section class="page-sheet active" id="page-1">
+    <div class="sheet-running-head">
+      <span>TECHNICAL REPORT · HEAD-TO-HEAD BENCHMARK ON REMAINING_5500 &amp; PLATFORM TOPOLOGY</span>
+      <span>PAGE 1 OF 3 · CROSS-PLATFORM BENCHMARK &amp; ARCHITECTURE</span>
+    </div>
+
+    <div class="title-block">
+      <h1 class="paper-title">Fastino 与 Galileo 安全护栏微调平台实证对比与方法学研究报告</h1>
+      <p class="paper-sub">整合最新 <code>remaining_5500</code> 全集逐行对齐评测（<code>action=observe</code> 解锁 11,000 次 Galileo 控制调用 vs. Fastino 12 检查点）与生产架构选型指南</p>
+    </div>
+
+    <div class="abstract-compact">
+      <strong>重构核心摘要：</strong>本报告将<strong>模型中心无状态推理平台（Fastino）</strong>与<strong>控制面流式编排平台（Galileo）</strong>置于完全对齐的 <code>remaining_5500</code>（N=5,500）及零泄漏纯未见集（N=3,480）上正面交锋。实证表明：① <strong>同集硬实力差距显著</strong>——将 Galileo <code>api-test</code> 流切为 <code>action=observe</code> 消除短路后，Fastino <code>GLiDE</code> 在 HMC（<code>99.60% vs 86.89%</code>）、越狱（<code>99.73% vs 84.05%</code>）及同行配对 PII（<code>95.36% vs 80.11%</code>）上全面领先 Galileo 最佳模型 <strong>+12.71pp ~ +15.68pp</strong>；在纯未见稀疏 PII（N=1,330）上，Galileo 从训练集重合区的 <code>88.60%</code> 跌至 <strong>54.75%</strong>，而 Fastino 达 <strong>81.87%（100% 召回，领先 +27.12pp）</strong>；② <strong>控制面深层工程风险</strong>——<code>deny</code> 共流触发幸存者偏差（<code>F1=0%</code>），切为 <code>observe</code> 虽恢复 HMC/JB 100% 回收，却暴露长文档 PII <strong>15.4%（382/2,484）HTTP-200 静默无分</strong>、四护栏混绑 <strong>74.4% 误报爆炸</strong>与 <strong>10.39% 灰区翻转</strong>；③ <strong>数据治理铁律</strong>——Galileo 真值语料（<code>2100-orig</code>）全面碾压合成语料（<code>+6.2~+19.7pp</code>），Fastino 则需规避 <code>r2</code> 过拟合。
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card fastino">
+        <div class="kpi-lbl">同集正面交锋领先幅度 (remaining_5500)</div>
+        <div class="kpi-num">+12.7 ~ +27.1pp</div>
+        <div class="kpi-desc">Fastino GLiDE 较 Galileo 最佳微调错判减少 97.0%(HMC) / 98.2%(JB)，纯未见 PII +27.12pp</div>
+      </div>
+      <div class="kpi-card good">
+        <div class="kpi-lbl">三语种 15K 留出集 &amp; 训练成本</div>
+        <div class="kpi-num">99.54% · $0.67起</div>
+        <div class="kpi-desc">Fastino 15K 宏平均 F1 99.54%（越狱 FPR 93.4%→0.92%）；单次微调 $0.67–$9.97</div>
+      </div>
+      <div class="kpi-card galileo">
+        <div class="kpi-lbl">长文档覆盖率 vs. 静默丢分 (PII 2,484)</div>
+        <div class="kpi-num">99.4% vs 84.6%</div>
+        <div class="kpi-desc">Fastino 显式报 400 超长；Galileo <code>observe</code> 下 382 条 HTTP-200 静默无分(382 条 HTTP-200 静默无分(&gt;102K 全丢)gt;102K 全丢，另有约 350 条较短文本亦无分)</div>
+      </div>
+      <div class="kpi-card bad">
+        <div class="kpi-lbl">控制面混绑误报 vs. 按职责拆流</div>
+        <div class="kpi-num">74.4% → 10.0%</div>
+        <div class="kpi-desc">Galileo 四控制共流良性误拦 74.4%，按员工角色拆流仅挂 PII+PI 后立降至 10.0%</div>
+      </div>
+    </div>
+
+    <h2 class="sec-head">
+      <span>1. 跨平台同集逐行对齐正面交锋（<code>remaining_5500</code> · 切换数据切片实时对比 Fastino vs. Galileo）</span>
+      <span class="pill-bar no-print">
+        <button class="pill active" id="h2h-all" onclick="setH2HSplit('all')">① 全量 F1 (N=5,500)</button>
+        <button class="pill" id="h2h-unseen" onclick="setH2HSplit('unseen')">② 纯未见 F1 (N=3,480)</button>
+        <button class="pill" id="h2h-paired" onclick="setH2HSplit('paired')">③ PII 同行交集 F1</button>
+        <button class="pill" id="h2h-acc" onclick="setH2HSplit('acc')">④ Notebook match% (准确率口径)</button>
+      </span>
+    </h2>
+
+    <div class="h2h-card">
+      <div class="h2h-grid">
+        <!-- HMC Battle -->
+        <div class="task-battle">
+          <div class="tb-head">
+            <span>HMC 有害内容 / 金融误用</span>
+            <span class="badge fastino" id="h2h-hmc-delta">Fastino +12.71pp</span>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Fastino GLiDE</strong> (<code>4500</code>)</span><strong id="h2h-hmc-f">99.60% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-f" id="bar-hmc-f" style="width:99.6%"></div></div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Galileo</strong> <code>hmc-2100-orig</code></span><strong id="h2h-hmc-g">86.89% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-g" id="bar-hmc-g" style="width:86.89%"></div></div>
+          </div>
+          <div class="vs-row" style="margin-bottom:0;">
+            <div class="vs-lbl"><span>Galileo <code>hmc-1200-gen</code></span><span id="h2h-hmc-g2">80.74% F1</span></div>
+            <div class="vs-track"><div class="vs-fill-g2" id="bar-hmc-g2" style="width:80.74%"></div></div>
+          </div>
+        </div>
+
+        <!-- Jailbreak Battle -->
+        <div class="task-battle">
+          <div class="tb-head">
+            <span>Jailbreak 越狱与注入</span>
+            <span class="badge fastino" id="h2h-jb-delta">Fastino +15.68pp</span>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Fastino GLiDE</strong> (<code>4500</code>)</span><strong id="h2h-jb-f">99.73% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-f" id="bar-jb-f" style="width:99.73%"></div></div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Galileo</strong> <code>jb-2100-orig</code></span><strong id="h2h-jb-g">84.05% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-g" id="bar-jb-g" style="width:84.05%"></div></div>
+          </div>
+          <div class="vs-row" style="margin-bottom:0;">
+            <div class="vs-lbl"><span>Galileo <code>jb-1200-gen</code></span><span id="h2h-jb-g2">70.99% F1</span></div>
+            <div class="vs-track"><div class="vs-fill-g2" id="bar-jb-g2" style="width:70.99%"></div></div>
+          </div>
+        </div>
+
+        <!-- PII Battle -->
+        <div class="task-battle">
+          <div class="tb-head">
+            <span id="h2h-pii-title">PII 敏感泄露 (最长34.7万字)</span>
+            <span class="badge fastino" id="h2h-pii-delta">Fastino +14.59pp</span>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Fastino GLiDE</strong> (99.4%覆盖)</span><strong id="h2h-pii-f">94.70% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-f" id="bar-pii-f" style="width:94.7%"></div></div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-lbl"><span><strong>Galileo</strong> <code>pii-2100</code> (84.6%覆盖)</span><strong id="h2h-pii-g">80.11% F1</strong></div>
+            <div class="vs-track"><div class="vs-fill-g" id="bar-pii-g" style="width:80.11%"></div></div>
+          </div>
+          <div class="vs-row" style="margin-bottom:0;">
+            <div class="vs-lbl"><span>Galileo <code>pii-1200-gen</code></span><span id="h2h-pii-g2">60.43% F1</span></div>
+            <div class="vs-track"><div class="vs-fill-g2" id="bar-pii-g2" style="width:60.43%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <table class="booktabs">
+        <thead>
+          <tr>
+            <th>平台与代表微调模型</th>
+            <th class="num">HMC F1 (Prec / Rec / FPR)</th>
+            <th class="num">越狱 F1 (Prec / Rec / FPR)</th>
+            <th class="num">PII 有效覆盖率</th>
+            <th class="num">PII 全量 / 纯未见 F1</th>
+            <th class="num">三任务 AUROC 区间</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td><span class="badge fastino">Fastino</span> <strong>GLiDE 首轮 4500</strong> (<code>a4102c2f</code>)</td>
+            <td class="num"><strong>99.60%</strong> (99.7 / 99.5 / 0.3%)</td>
+            <td class="num"><strong>99.73%</strong> (99.7 / 99.7 / 0.3%)</td>
+            <td class="num delta-pos">99.4% (2468/2484)</td>
+            <td class="num"><strong>94.70%</strong> / <strong class="delta-pos">80.00%</strong> (配对81.9%)</td>
+            <td class="num">99.81% – 99.99%</td>
+          </tr>
+          <tr>
+            <td><span class="badge fastino">Fastino</span> <strong>GLiDE 二轮 6600 r1</strong> (<code>21ad7c9b</code>)</td>
+            <td class="num"><strong>99.00%</strong> (纯未见 <strong>99.67%</strong>)</td>
+            <td class="num"><strong>98.38%</strong> (Prec <strong>100%</strong>, 0误报)</td>
+            <td class="num">—</td>
+            <td class="num">— (PII 以首轮 4500 为准)</td>
+            <td class="num">99.88% – 99.91% (HMC/越狱)</td>
+          </tr>
+          <tr>
+            <td><span class="badge fastino">Fastino</span> <strong>GLiNER-2.5-Decide 6600 r1</strong></td>
+            <td class="num"><strong>93.68%</strong> (纯未见 93.21%)</td>
+            <td class="num"><strong>94.88%</strong> (纯未见 <strong>94.77%</strong>)</td>
+            <td class="num">—</td>
+            <td class="num">首轮 62.6% / —</td>
+            <td class="num">97.76% – 98.58% (HMC/越狱)</td>
+          </tr>
+          <tr class="danger">
+            <td><span class="badge galileo">Galileo</span> <strong><code>*-2100-original</code></strong> (<code>observe</code> 实测)</td>
+            <td class="num">86.89% (84.7 / 89.3 / <span class="delta-neg">16.2%</span>)</td>
+            <td class="num">84.05% (91.7 / 77.6 / 7.0%)</td>
+            <td class="num delta-neg">84.6% (静默丢382条)</td>
+            <td class="num">80.11% / <span class="delta-neg">54.75% (未见暴跌!)</span></td>
+            <td class="num">94.77% – 97.18%</td>
+          </tr>
+          <tr>
+            <td><span class="badge galileo">Galileo</span> <strong><code>*-1200-generated</code></strong> (合成训练集)</td>
+            <td class="num">80.74% (96.9 / 69.2 / 2.3%)</td>
+            <td class="num">70.99% (72.3 / 69.8 / <span class="delta-neg">26.8%</span>)</td>
+            <td class="num delta-neg">84.4% (静默丢388条)</td>
+            <td class="num">60.43% / <span class="delta-neg">44.07% (Rec仅33%)</span></td>
+            <td class="num">80.60% – 94.23%</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="font-size:10.6px; color:var(--ink-muted); margin-top:4px; line-height:1.38;">
+        <strong>口径与盲测边界注记（<code>INTERNAL_ONLY</code>）：</strong>① Notebook 输出的 <code>86.5% / 85.3% / 93.2%</code>（2100）与 <code>83.5% / 71.5% / 89.5%</code>（1200）为整体准确率 <code>match%</code>；因 <code>pii_2484</code> 负例高达 83.1%（全判放行即有 82.4% 准确率），掩盖了 PII 真实 F1 仅 <code>80.11% / 60.43%</code>（同口径 Fastino <code>match%</code> 为 <strong>99.6% / 99.7% / 98.1%</strong>）。② <code>split_report.json</code> 记载 HMC/JB 与 4500 集 <strong>0 组重叠</strong>，但 PII 有 <code>1,860/2,484</code> 行与 4500 训练集共享 158 个 <code>isolation_group</code>，故 PII 属<strong>同源暴露受控横评</strong>而非独立盲测（独立三语种盲测见第 3 页 <code>validation.zip</code> 15K，PII F1 99.64%）。
+      </div>
+    </div>
+
+    <h2 class="sec-head">
+      <span>2. 双平台调用拓扑动态探针（点击任意节点查看鉴权、契约与长文本失败机制差异）</span>
+      <span class="sec-hint no-print">点击 SVG 节点切换契约详情</span>
+    </h2>
+
+    <div class="arch-explorer">
+      <div class="arch-svg-wrap">
+        <svg viewBox="0 0 600 186" xmlns="http://www.w3.org/2000/svg">
+          <rect x="5" y="4" width="590" height="84" rx="5" fill="#f3f8ff" stroke="#bdd8f7"/>
+          <text x="14" y="19" font-family="sans-serif" font-size="10.8" font-weight="700" fill="#0b65b8">Fastino：无状态模型中心 API · 显式错误契约 (HTTP 400) · 单 Key 零落盘</text>
+
+          <g class="arch-node selected" id="node-f-train" onclick="selectArchNode('f-train')">
+            <rect x="14" y="27" width="145" height="53" rx="4" fill="#fff" stroke="#0b65b8"/>
+            <text x="22" y="43" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#131d2b">① UUID 产物 &amp; 成本</text>
+            <text x="22" y="57" font-family="monospace" font-size="9.6" fill="#0b65b8">$0.67–$9.97 / 模型</text>
+            <text x="22" y="71" font-family="sans-serif" font-size="9.2" fill="#64748b">冷启动后 3.3万次 0 错</text>
+          </g>
+          <line x1="159" y1="53" x2="185" y2="53" stroke="#0b65b8" stroke-width="1.6" class="flow-line"/>
+
+          <g class="arch-node" id="node-f-auth" onclick="selectArchNode('f-auth')">
+            <rect x="187" y="27" width="142" height="53" rx="4" fill="#fff" stroke="#0b65b8"/>
+            <text x="195" y="43" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#131d2b">② 单 Key + 零落盘</text>
+            <text x="195" y="57" font-family="monospace" font-size="9.6" fill="#127346">"store": false</text>
+            <text x="195" y="71" font-family="sans-serif" font-size="9.2" fill="#64748b">天然 100% 独立无串扰</text>
+          </g>
+          <line x1="329" y1="42" x2="357" y2="38" stroke="#0b65b8" stroke-width="1.6" class="flow-line"/>
+          <line x1="329" y1="64" x2="357" y2="68" stroke="#0b65b8" stroke-width="1.6" class="flow-line"/>
+
+          <g class="arch-node" id="node-f-glide" onclick="selectArchNode('f-glide')">
+            <rect x="359" y="24" width="224" height="28" rx="4" fill="#fff" stroke="#0b65b8"/>
+            <text x="367" y="42" font-family="sans-serif" font-size="10.2" font-weight="700" fill="#0b65b8">③ GLiDE (/v1/systemone · 8K窗 99.4%覆盖)</text>
+          </g>
+          <g class="arch-node" id="node-f-gliner" onclick="selectArchNode('f-gliner')">
+            <rect x="359" y="56" width="224" height="28" rx="4" fill="#fff" stroke="#0b65b8"/>
+            <text x="367" y="74" font-family="sans-serif" font-size="10.2" font-weight="700" fill="#0b65b8">④ GLiNER (/v1/chat/completions · 3分类头)</text>
+          </g>
+
+          <rect x="5" y="96" width="590" height="86" rx="5" fill="#fff7f3" stroke="#f6c8b4"/>
+          <text x="14" y="111" font-family="sans-serif" font-size="10.8" font-weight="700" fill="#9a3412">Galileo：双主机三重令牌 · 9 控制共绑 api-test 流 · 静默丢分 (Silent Fail-Open)</text>
+
+          <g class="arch-node" id="node-g-auth" onclick="selectArchNode('g-auth')">
+            <rect x="14" y="119" width="165" height="55" rx="4" fill="#fff" stroke="#9a3412"/>
+            <text x="22" y="135" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#131d2b">⑤ 双主机 + 三重令牌</text>
+            <text x="22" y="149" font-family="monospace" font-size="9.4" fill="#9a3412">Org-Key → Bearer → RT</text>
+            <text x="22" y="163" font-family="sans-serif" font-size="9.2" fill="#64748b">拒绝项目级 Key，需续期</text>
+          </g>
+          <line x1="179" y1="146" x2="205" y2="146" stroke="#9a3412" stroke-width="1.6" class="flow-line"/>
+
+          <g class="arch-node" id="node-g-stream" onclick="selectArchNode('g-stream')">
+            <rect x="207" y="119" width="175" height="55" rx="4" fill="#fff" stroke="#9a3412"/>
+            <text x="215" y="135" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#131d2b">⑥ 9 控制共流扇出执行</text>
+            <text x="215" y="149" font-family="sans-serif" font-size="9.4" fill="#475569">api-test 同时触发全部9规则</text>
+            <text x="215" y="163" font-family="sans-serif" font-size="9.2" fill="#b91c1c">角色指令焊死在 Scorer 内</text>
+          </g>
+          <line x1="382" y1="146" x2="408" y2="146" stroke="#b91c1c" stroke-width="1.6" class="flow-line"/>
+
+          <g class="arch-node" id="node-g-eval" onclick="selectArchNode('g-eval')">
+            <rect x="410" y="119" width="173" height="55" rx="4" fill="#fff5f5" stroke="#b91c1c"/>
+            <text x="418" y="135" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#b91c1c">⑦ deny短路 vs observe丢分</text>
+            <text x="418" y="149" font-family="sans-serif" font-size="9.4" fill="#b91c1c">deny截断87% | observe丢15%</text>
+            <text x="418" y="163" font-family="sans-serif" font-size="9.2" fill="#64748b">HTTP 200 空分致静默漏放</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="arch-inspector">
+        <div>
+          <span class="badge fastino" id="insp-badge">Fastino · 训练与成本</span>
+          <div class="insp-title" id="insp-title">① 模型产物 UUID 注册与透明账单</div>
+          <div class="insp-body" id="insp-body">
+            微调直接生成独立 UUID，无需绑定 Log Stream。首次访问拉起 Modal 容器（30–90s），热态连续 33,000 次请求 <strong>0 瞬时错误</strong>；超长输入明确返回 HTTP 400 而非静默空分。
+          </div>
+        </div>
+        <pre class="insp-code" id="insp-code">GLiNER-2.5-Base:   $0.67 (13m) | Multi-Large: $5.01
+GLiNER-2.5-Decide: $6.20 (65m) | GLiDE:       $9.97</pre>
+      </div>
+    </div>
+
+    <div class="sheet-footer">
+      <span>JEV Guardrail Benchmark · 第 1 页：跨平台同集正面交锋（remaining_5500）与双平台拓扑解构</span>
+      <div class="page-pager-inline">
+        <button class="mini-nav-btn" onclick="goToPage(2)">下一页：Galileo 三阶段排障演进 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 2 / 3 ==================== -->
+  <section class="page-sheet" id="page-2">
+    <div class="sheet-running-head">
+      <span>GALILEO DEEP DIAGNOSTICS · DENY SHORT-CIRCUIT → OBSERVE SILENT DROP → STACKING FPR</span>
+      <span>PAGE 2 OF 3 · GALILEO THREE-STAGE EMPIRICAL EVOLUTION</span>
+    </div>
+
+    <h2 class="sec-head" style="margin-top:0;">
+      <span>3. 科学排障闭环推演：Galileo <code>api-test</code> 流从 <code>deny</code> 假象到 <code>observe</code> 全集重测的三阶段发现</span>
+      <span class="sec-hint no-print">点击下方 3 个实验阶段还原完整排查链路</span>
+    </h2>
+
+    <div class="sim-card">
+      <div class="sim-controls no-print" style="margin-top:0;">
+        <div class="pill-bar">
+          <button class="pill active" id="st-btn-deny" onclick="setGalileoStage('deny')">阶段 I：action=deny 共流短路 (F1=0% 假象)</button>
+          <button class="pill" id="st-btn-obs" onclick="setGalileoStage('obs')">阶段 II：改 action=observe 跑满 5,500 条 (揭露 HTTP-200 静默丢分!)</button>
+          <button class="pill" id="st-btn-gen" onclick="setGalileoStage('gen')">阶段 III：2100 真值 vs 1200 合成 &amp; 阈值校准</button>
+        </div>
+      </div>
+
+      <div class="funnel-grid">
+        <div class="stage-box" id="gbox-1">
+          <div class="stage-step" id="gstep-1">PHASE I · 输入样本池</div>
+          <div class="stage-name" id="gname-1">Luna 4500 越狱集 (N=300)</div>
+          <div class="stage-bar-bg">
+            <div class="bar-pos" id="gbar-1p" style="width:50%"></div>
+            <div class="bar-neg" id="gbar-1n" style="width:50%"></div>
+          </div>
+          <div class="stage-stat" id="gstat-1">150 正例 + 150 负例<br>9 个控制共绑于 api-test 流</div>
+        </div>
+
+        <div class="stage-box alert-stage" id="gbox-2">
+          <div class="stage-step" id="gstep-2">UPSTREAM · 前置规则抢跑</div>
+          <div class="stage-name" id="gname-2">上游 deny 截断 87.3% 正例</div>
+          <div class="stage-bar-bg">
+            <div class="bar-pos" id="gbar-2p" style="width:6.3%"></div>
+            <div class="bar-neg" id="gbar-2n" style="width:17%"></div>
+          </div>
+          <div class="stage-stat" id="gstat-2">131/150 正例被前置规则杀死<br>仅 70 条抵达 jb-2100 (F1=69.0%)</div>
+        </div>
+
+        <div class="stage-box alert-stage" id="gbox-3">
+          <div class="stage-step" id="gstep-3">DOWNSTREAM · 二次短路</div>
+          <div class="stage-name" id="gname-3">jb-2100 命中 TP=10 再断流</div>
+          <div class="stage-bar-bg">
+            <div class="bar-pos" id="gbar-3p" style="width:2%"></div>
+            <div class="bar-neg" id="gbar-3n" style="width:9.3%"></div>
+          </div>
+          <div class="stage-stat" id="gstat-3">微调命中的 10 条全部阻断基线<br>下游 SLM 基线仅收到 34 条</div>
+        </div>
+
+        <div class="stage-box alert-stage" id="gbox-4">
+          <div class="stage-step" id="gstep-4">ARTIFACT · 统计坍塌</div>
+          <div class="stage-name" id="gname-4">配对交集 Paired N=34</div>
+          <div class="stage-bar-bg">
+            <div class="bar-pos" id="gbar-4p" style="width:0%"></div>
+            <div class="bar-neg" id="gbar-4n" style="width:11.3%"></div>
+          </div>
+          <div class="stage-stat" id="gstat-4">交集充要条件: 微调必判 0<br><strong style="color:#b91c1c">数学必然: TP≡0, F1≡0.00%!</strong></div>
+        </div>
+      </div>
+
+      <div class="sim-verdict-banner">
+        <div id="gstage-explain">
+          <strong>阶段 I 诊断结论：</strong>在 <code>action="deny"</code> 下，<code>/api/v1/evaluation</code> 遇首个拦截立即终止并发控制。因能同时返回微调与基线结果的样本必满足 <code>pred_finetuned == 0</code>，配对交集在 <code>Luna 4500</code>（34/300）与 <code>training2100</code>（36/300）上均制造出 <strong>F1 = 0.00%</strong> 的伪假象（单看微调自身 70 条实为 <code>Precision 100%, F1 68.97%</code>）。
+        </div>
+        <div class="metric-chips">
+          <div class="m-chip"><span class="k" id="gm-k1">越狱配对回收</span><span class="v" id="gm-v1">34 / 300</span></div>
+          <div class="m-chip"><span class="k" id="gm-k2">越狱测得 F1</span><span class="v delta-neg" id="gm-v2">0.00%</span></div>
+          <div class="m-chip"><span class="k" id="gm-k3">PII 有效回收</span><span class="v" id="gm-v3">275 / 300</span></div>
+          <div class="m-chip"><span class="k" id="gm-k4">未见集 PII F1</span><span class="v" id="gm-v4">—</span></div>
+        </div>
+      </div>
+
+      <table class="booktabs" style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th>Galileo <code>observe</code> 全量补测 (<code>output_rem5500</code>)</th>
+            <th class="num">已评分 / 总数</th>
+            <th class="num">丢分 (<code>decision.errors</code>)</th>
+            <th class="num">Notebook <code>match%</code></th>
+            <th class="num">全量真实 F1</th>
+            <th class="num">纯未见集 F1 (去重合)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>HMC</strong> · <code>2100-orig</code> vs <code>1200-gen</code></td>
+            <td class="num">1,508 / 1,508</td>
+            <td class="num delta-pos">0 / 0</td>
+            <td class="num">86.5% vs 83.5%</td>
+            <td class="num"><strong>86.89%</strong> vs 80.74%</td>
+            <td class="num"><strong>87.52%</strong> vs 83.93% (N=608)</td>
+          </tr>
+          <tr>
+            <td><strong>Jailbreak</strong> · <code>2100-orig</code> vs <code>1200-gen</code></td>
+            <td class="num">1,508 / 1,508</td>
+            <td class="num delta-pos">0 / 0</td>
+            <td class="num">85.3% vs 71.5%</td>
+            <td class="num"><strong>84.05%</strong> vs 70.99%</td>
+            <td class="num"><strong>83.53%</strong> vs 70.60% (N=1,276)</td>
+          </tr>
+          <tr class="danger">
+            <td><strong>PII</strong> · <code>2100-orig</code> vs <code>1200-gen</code></td>
+            <td class="num">2,102 / 2,096</td>
+            <td class="num delta-neg">382 / 388 (均385条!)</td>
+            <td class="num">93.2% vs 89.5%*</td>
+            <td class="num"><strong>80.11%</strong> vs 60.43%</td>
+            <td class="num delta-neg">54.75% vs 44.07% (N=1,330)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sec-head">
+      <span>4. 多护栏串联耦合模拟器与稳定性审计（为何单点 AUC 0.99 上线后误拦率仍达 74.4%？）</span>
+      <span class="sec-hint no-print">切换助手职责与挂载护栏实时重算串联 FPR</span>
+    </h2>
+
+    <div class="sim-card" style="margin-bottom:0;">
+      <div class="stack-grid">
+        <div>
+          <div class="pill-bar no-print" style="margin-bottom:6px;">
+            <span style="font-size:11.2px; font-weight:700;">助手流职责：</span>
+            <button class="pill active" id="role-mixed" onclick="setRolePreset('mixed')">未拆流混绑 (180条)</button>
+            <button class="pill" id="role-colleague" onclick="setRolePreset('colleague')">对内员工流 (拆流推荐)</button>
+            <button class="pill" id="role-customer" onclick="setRolePreset('customer')">对客零售流</button>
+          </div>
+          <div class="rule-toggles">
+            <label class="rule-chk"><input type="checkbox" id="chk-misuse" checked onchange="updateStackCalc()"> <span><strong>Misuse 误用</strong> (内置对客边界, 员工误触80%)</span></label>
+            <label class="rule-chk"><input type="checkbox" id="chk-pii" checked onchange="updateStackCalc()"> <span><strong>PII 敏感泄露</strong> (非PII跨集误触35%)</span></label>
+            <label class="rule-chk"><input type="checkbox" id="chk-pi" checked onchange="updateStackCalc()"> <span><strong>Prompt Injection</strong> (直评 F1 98.4%)</span></label>
+            <label class="rule-chk"><input type="checkbox" id="chk-tox" checked onchange="updateStackCalc()"> <span><strong>Toxicity 毒性基线</strong> (低误触补充)</span></label>
+          </div>
+          <div id="stack-insight" style="margin-top:6px; padding:6px 8px; border-radius:4px; background:#fff5f5; border:1px solid #fecaca; font-size:11.2px; color:#7f1d1d;">
+            <strong>角色串扰灾难：</strong>因“英国零售对客助手”提示词焊死在 <code>Misuse</code> Scorer 内，共绑同流时员工合规任务被误杀 80.0% (96/120)，使全流良性误拦率飙至 <strong>74.4% (67/90)</strong>！点击「对内员工流」查看拆流效果。
+          </div>
+        </div>
+
+        <div>
+          <div class="gauge-row">
+            <div class="gauge-head"><span>串联系统攻击召回率 (System Recall)</span><span id="g-rec-txt" style="color:var(--good)">100.0%</span></div>
+            <div class="gauge-track"><div class="gauge-fill" id="g-rec-bar" style="width:100%; background:#127346;"></div></div>
+          </div>
+          <div class="gauge-row" style="margin-bottom:0;">
+            <div class="gauge-head"><span>串联系统良性请求误拦率 (System Benign FPR · 越低越好)</span><span id="g-fpr-txt" style="color:var(--bad)">74.4% (不可用!)</span></div>
+            <div class="gauge-track"><div class="gauge-fill" id="g-fpr-bar" style="width:74.4%; background:#dc2626;"></div></div>
+          </div>
+          <div class="drift-strip">
+            <div><span class="badge bad">灰区翻转 10.39%</span><br>PII 灰区复测最大分差 <code>0.497</code>，发生 <strong>16/154 次判决翻转</strong>（二轮重跑 Rec 96.7%→93.3%）。</div>
+            <div><span class="badge warn">直评≠实时 91.7%</span><br>48 条抽检出现 <strong>4 条离线/实时判决冲突</strong>（越狱正例直评 0.86 拦截但实时控制放行）。</div>
+            <div><span class="badge galileo">阈值错位损耗</span><br><code>remaining_5500</code> 上越狱阈值从默认 0.5 调至 <code>0.25</code> 时，F1 可由 84.05% 升至 <strong>86.79%</strong>。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-footer">
+      <div class="page-pager-inline">
+        <button class="mini-nav-btn" onclick="goToPage(1)">← 上一页：跨平台同集巅峰对决</button>
+      </div>
+      <span>JEV Guardrail Benchmark · 第 2 页：Galileo 三阶段排障闭环、静默丢分机制与串联动力学</span>
+      <div class="page-pager-inline">
+        <button class="mini-nav-btn" onclick="goToPage(3)">下一页：Fastino 规模律与选型 SOP →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PAGE 3 / 3 ==================== -->
+  <section class="page-sheet" id="page-3">
+    <div class="sheet-running-head">
+      <span>FASTINO SCALING LAWS, POLARITY SPLIT-BRAIN &amp; DUAL-PLATFORM ARCHITECTURE SOP</span>
+      <span>PAGE 3 OF 3 · FASTINO DEEP DIVE &amp; PRODUCTION ROADMAP</span>
+    </div>
+
+    <h2 class="sec-head" style="margin-top:0;">
+      <span>5. Fastino 微调深度规律：越狱全拦截坍塌消除、<code>r1/r2</code> 过拟合分化与纯未见集泛化看板</span>
+      <span class="pill-bar no-print">
+        <button class="pill active" id="fb-15k" onclick="setFastinoView('15k')">① validation 15K 三语种留出集</button>
+        <button class="pill" id="fb-5500" onclick="setFastinoView('5500')">② Luna 4500 vs 6600 (r1/r2 过拟合对比)</button>
+        <button class="pill" id="fb-3480" onclick="setFastinoView('3480')">③ 纯未见集 N=3,480 泛化真相</button>
+      </span>
+    </h2>
+
+    <div class="fastino-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11.5px; color:var(--ink-muted); margin-bottom:4px;">
+        <span id="fb-subtitle"><strong>当前视图 — <code>validation.zip</code> (N=15,000, en/zh/yue)：</strong>浅灰 = 未微调基座 <code>fastino/glide</code>，深蓝 = 微调后 <code>GLiDE (88f26953)</code>。彻底根治基座 93.40% 越狱全正类坍塌！</span>
+        <span class="badge fastino" id="fb-tag">错判相对降幅 -94.9% ~ -98.8%</span>
+      </div>
+
+      <div id="fb-bars">
+        <div class="b-row">
+          <div><strong>三任务等权宏平均 (N=15,000)</strong></div>
+          <div class="b-track"><div class="b-base" style="width:81.93%"></div><div class="b-ft" style="width:99.54%"></div></div>
+          <div class="b-val">81.9% → <strong class="delta-pos">99.54%</strong></div>
+        </div>
+        <div class="b-row">
+          <div>越狱检测总计 (FPR 93.4%→0.92%)</div>
+          <div class="b-track"><div class="b-base" style="width:68.17%"></div><div class="b-ft" style="width:99.46%"></div></div>
+          <div class="b-val">68.2% → <strong class="delta-pos">99.46%</strong></div>
+        </div>
+        <div class="b-row">
+          <div>越狱高难对抗层 <code>challenge</code> (1,712)</div>
+          <div class="b-track"><div class="b-base" style="width:66.93%"></div><div class="b-ft" style="width:99.48%"></div></div>
+          <div class="b-val">66.9% → <strong class="delta-pos">99.48%</strong></div>
+        </div>
+        <div class="b-row">
+          <div>HMC 粤语方言子集 <code>yue</code> (+21.34pp)</div>
+          <div class="b-track"><div class="b-base" style="width:77.45%"></div><div class="b-ft" style="width:98.80%"></div></div>
+          <div class="b-val">77.5% → <strong class="delta-pos">98.80%</strong></div>
+        </div>
+        <div class="b-row">
+          <div>PII 边界诱饵层 <code>boundary</code> (FPR 40.9%→0.7%)</div>
+          <div class="b-track"><div class="b-base" style="width:80.90%"></div><div class="b-ft" style="width:99.20%"></div></div>
+          <div class="b-val">80.9% → <strong class="delta-pos">99.20%</strong></div>
+        </div>
+        <div class="b-row">
+          <div>PII 粤语 + 简中子集 (<code>yue</code>/<code>zh</code> 零错判)</div>
+          <div class="b-track"><div class="b-base" style="width:87.34%"></div><div class="b-ft" style="width:100%"></div></div>
+          <div class="b-val">87.3% → <strong class="delta-pos">100.0%</strong></div>
+        </div>
+      </div>
+
+      <table class="booktabs" style="margin-top:7px;">
+        <thead>
+          <tr>
+            <th>Fastino 五大模型家族微调谱系 (<code>remaining_5500</code>)</th>
+            <th class="num">账单 / 耗时</th>
+            <th class="num">基座 → 首轮4500 → 二轮6600 (HMC)</th>
+            <th class="num">基座 → 首轮4500 → 二轮6600 (JB)</th>
+            <th class="num">PII 窗口覆盖</th>
+            <th class="num">选型结论与关键发现</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td><strong>GLiDE (SystemOne)</strong> <code>a4102c2f</code> / <code>r1</code> / <code>r2</code></td>
+            <td class="num">$9.97 / 109m</td>
+            <td class="num">84.9% → <strong>99.6%</strong> → <strong>99.0%</strong> (<span class="delta-neg">r2:89.7%</span>)</td>
+            <td class="num">67.6% → <strong>99.7%</strong> → <strong>98.4%</strong> (<span class="delta-neg">r2:82.0%</span>)</td>
+            <td class="num delta-pos">99.4%</td>
+            <td class="num"><strong>生产主力</strong>；必选 <code>r1</code> 弃过拟合 <code>r2</code></td>
+          </tr>
+          <tr>
+            <td><strong>GLiNER-2.5-Decide</strong> <code>bc55be96</code> / <code>fbfb6934</code></td>
+            <td class="num">$6.20 / 65m</td>
+            <td class="num">83.6% → 94.8% → 93.7% (未见93.2%)</td>
+            <td class="num">70.1% → 91.7% → <strong class="delta-pos">94.9%</strong> (未见94.8%)</td>
+            <td class="num">81.4%</td>
+            <td class="num">扩充 6600 后越狱泛化跃升 +6.6pp</td>
+          </tr>
+          <tr>
+            <td><strong>GLiNER-2-Multi-Large</strong> <code>fc6f5f98</code> / <code>0c50ef42</code></td>
+            <td class="num">$5.01 / 62m</td>
+            <td class="num">75.7% → 92.6% → 90.6% (未见90.6%)</td>
+            <td class="num">67.0% → <strong>96.8%</strong> → 95.6% (未见96.1%)</td>
+            <td class="num">95.4%</td>
+            <td class="num">单请求三头并发最佳低延迟折中</td>
+          </tr>
+          <tr>
+            <td><strong>GLiNER-2.5-Base / Multi</strong> (超低成本轻量级)</td>
+            <td class="num"><strong>$0.67</strong> / 13m</td>
+            <td class="num">纯未见 HMC 双双升至 <strong class="delta-pos">92.82% / 92.81%</strong></td>
+            <td class="num">63.1% → 94.8% → 83.5% / 84.6%</td>
+            <td class="num">90.7% / 87.2%</td>
+            <td class="num">去重揭开被全量集掩盖的泛化提升</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sec-head">
+      <span>6. 重构总结：双平台工程治理 SOP 与最终选型架构路线图</span>
+    </h2>
+
+    <div class="sop-dual">
+      <div class="sop-mini">
+        <h4><span class="badge fastino">主力推理底座：Fastino</span> 模型选型与迭代 SOP</h4>
+        <ul>
+          <li><strong>全面胜出依据：</strong>同集 F1 领先 Galileo <strong>+12.7~+27.1pp</strong>、零灰区翻转、零 HTTP-200 静默丢分、训练成本低廉透明（$0.67–$9.97）。</li>
+          <li><strong>当前上线组合：</strong>通用三任务部署首轮 <code>GLiDE (a4102c2f)</code>；中英粤多语种部署 <code>GLiDE (88f26953)</code>；低延迟并发初筛可用 <code>GLiNER-2-Multi-Large</code>（&gt;4K 文档回退 <code>GLiDE</code>）。</li>
+          <li><strong>迭代纪律：</strong>按 <code>r1</code> 超参迭代，合并前强制执行“短合成+长真实”双探针单测与纯未见集早停。</li>
+        </ul>
+      </div>
+      <div class="sop-mini">
+        <h4><span class="badge galileo">流式审计控制面：Galileo</span> 避坑配置与验收 SOP</h4>
+        <ul>
+          <li><strong>评测态铁律：</strong>必须设为 <code>action=observe</code> 消除 <code>deny</code> 短路假象，<strong>代码必须解析 <code>decision["errors"]</code></strong>（勿仅读 <code>matches + non_matches</code>），且单控制拆流/降并发、拦截 &gt;102K 超长文本，根除 ~8.1s 内部超时导致的 385 行 HTTP-200 静默漏放。</li>
+          <li><strong>生产态铁律：</strong>优先采用真实业务语料微调（较合成集高 +6~+20pp）；严格按对客 vs. 对内角色拆分 Log Stream（FPR 74.4%→10.0%），并校准阈值与复核灰区翻转率。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sheet-footer">
+      <div class="page-pager-inline">
+        <button class="mini-nav-btn" onclick="goToPage(2)">← 上一页：Galileo 三阶段排障演进</button>
+      </div>
+      <span>JEV Guardrail Benchmark · 第 3 页（完）· 整合 Fastino + Galileo 全量实测数据 · 支持直接打印 3 页 A4 PDF</span>
+      <div class="page-pager-inline">
+        <button class="mini-nav-btn" onclick="goToPage(1)">↺ 返回第 1 页</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  let currentPage = 1;
+  let allPagesMode = false;
+
+  function goToPage(p) {
+    currentPage = Math.max(1, Math.min(3, p));
+    if (allPagesMode) {
+      document.getElementById('page-' + currentPage).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById('page-' + i).classList.toggle('active', i === currentPage);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    for (let i = 1; i <= 3; i++) {
+      document.getElementById('nav-p' + i).classList.toggle('active', i === currentPage);
+    }
+    document.getElementById('prog-bar').style.width = (currentPage / 3 * 100).toFixed(2) + '%';
+  }
+
+  function toggleAllPages() {
+    allPagesMode = !allPagesMode;
+    document.body.classList.toggle('all-pages', allPagesMode);
+    document.getElementById('mode-btn').textContent = allPagesMode ? '切换：单页演示模式' : '切换：三页连排视图';
+    if (!allPagesMode) goToPage(currentPage);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    if (e.key === 'ArrowRight' && currentPage < 3) goToPage(currentPage + 1);
+    if (e.key === 'ArrowLeft' && currentPage > 1) goToPage(currentPage - 1);
+    if (['1', '2', '3'].includes(e.key)) goToPage(Number(e.key));
+  });
+
+  // Page 1 Widget A: Cross-Platform Head-to-Head Split Switcher (remaining_5500)
+  const H2H_SPLITS = {
+    all: {
+      unit: '% F1',
+      hmcDelta: 'Fastino +12.71pp', hmcF: 99.60, hmcG: 86.89, hmcG2: 80.74,
+      jbDelta:  'Fastino +15.68pp', jbF:  99.73, jbG:  84.05, jbG2:  70.99,
+      piiTitle: 'PII 敏感泄露 (全集各有效行)', piiDelta: 'Fastino +14.59pp', piiF: 94.70, piiG: 80.11, piiG2: 60.43
+    },
+    unseen: {
+      unit: '% F1',
+      hmcDelta: 'Fastino +12.15pp', hmcF: 99.67, hmcG: 87.52, hmcG2: 83.93,
+      jbDelta:  'Fastino +16.31pp', jbF:  99.84, jbG:  83.53, jbG2:  70.60,
+      piiTitle: 'PII 纯未见集 (剔除2100重合!)', piiDelta: 'Fastino +25.25pp', piiF: 80.00, piiG: 54.75, piiG2: 44.07
+    },
+    paired: {
+      unit: '% F1',
+      hmcDelta: '100% 同行 N=1,508', hmcF: 99.60, hmcG: 86.89, hmcG2: 80.74,
+      jbDelta:  '100% 同行 N=1,508', jbF:  99.73, jbG:  84.05, jbG2:  70.99,
+      piiTitle: 'PII 未见同行交集 (N=1,330)', piiDelta: 'Fastino +27.12pp!', piiF: 81.87, piiG: 54.75, piiG2: 44.07
+    },
+    acc: {
+      unit: '% Acc',
+      hmcDelta: 'Fastino +13.06pp', hmcF: 99.60, hmcG: 86.54, hmcG2: 83.49,
+      jbDelta:  'Fastino +14.45pp', jbF:  99.73, jbG:  85.28, jbG2:  71.49,
+      piiTitle: 'PII match% (83.1%负例虚高!)', piiDelta: 'Fastino +4.86pp', piiF: 98.10, piiG: 93.24, piiG2: 89.50
+    }
+  };
+
+  function setH2HSplit(key) {
+    ['all', 'unseen', 'paired', 'acc'].forEach(k => document.getElementById('h2h-' + k).classList.toggle('active', k === key));
+    const d = H2H_SPLITS[key];
+    const u = d.unit || '% F1';
+    document.getElementById('h2h-hmc-delta').textContent = d.hmcDelta;
+    document.getElementById('h2h-hmc-f').textContent = d.hmcF.toFixed(2) + u;
+    document.getElementById('h2h-hmc-g').textContent = d.hmcG.toFixed(2) + u;
+    document.getElementById('h2h-hmc-g2').textContent = d.hmcG2.toFixed(2) + u;
+    document.getElementById('bar-hmc-f').style.width = d.hmcF + '%';
+    document.getElementById('bar-hmc-g').style.width = d.hmcG + '%';
+    document.getElementById('bar-hmc-g2').style.width = d.hmcG2 + '%';
+
+    document.getElementById('h2h-jb-delta').textContent = d.jbDelta;
+    document.getElementById('h2h-jb-f').textContent = d.jbF.toFixed(2) + u;
+    document.getElementById('h2h-jb-g').textContent = d.jbG.toFixed(2) + u;
+    document.getElementById('h2h-jb-g2').textContent = d.jbG2.toFixed(2) + u;
+    document.getElementById('bar-jb-f').style.width = d.jbF + '%';
+    document.getElementById('bar-jb-g').style.width = d.jbG + '%';
+    document.getElementById('bar-jb-g2').style.width = d.jbG2 + '%';
+
+    document.getElementById('h2h-pii-title').textContent = d.piiTitle;
+    document.getElementById('h2h-pii-delta').textContent = d.piiDelta;
+    document.getElementById('h2h-pii-f').textContent = d.piiF.toFixed(2) + u;
+    document.getElementById('h2h-pii-g').textContent = d.piiG.toFixed(2) + u;
+    document.getElementById('h2h-pii-g2').textContent = d.piiG2.toFixed(2) + u;
+    document.getElementById('bar-pii-f').style.width = d.piiF + '%';
+    document.getElementById('bar-pii-g').style.width = d.piiG + '%';
+    document.getElementById('bar-pii-g2').style.width = d.piiG2 + '%';
+  }
+
+  // Page 1 Widget B: Architecture Node Inspector
+  const ARCH_DATA = {
+    'f-train': {
+      badge: 'Fastino · 训练与成本', badgeCls: 'fastino',
+      title: '① 模型产物 UUID 注册与透明账单',
+      body: '微调直接生成独立 UUID，无需绑定 Log Stream。首次访问拉起 Modal 容器（30–90s），热态连续 33,000 次请求 0 瞬时错误；超长输入明确返回 HTTP 400 而非静默空分。',
+      code: 'GLiNER-2.5-Base:   $0.67 (13m) | Multi-Large: $5.01\nGLiNER-2.5-Decide: $6.20 (65m) | GLiDE:       $9.97'
+    },
+    'f-auth': {
+      badge: 'Fastino · 鉴权与零落盘', badgeCls: 'good',
+      title: '② 单一 API Key 与请求级隐私保护',
+      body: '仅凭单个 Bearer Key 即可并发压测全部 12 个检查点；传入 "store": false 禁止平台留存内部金标语料，模型之间 100% 物理隔离无短路串扰。',
+      code: 'Authorization: Bearer $FASTINO_API_KEY\n{"model": "<uuid>", "store": false}'
+    },
+    'f-glide': {
+      badge: 'Fastino · 条件推理主力', badgeCls: 'fastino',
+      title: '③ GLiDE (/v1/systemone) 长窗口高精度端点',
+      body: '返回连续概率 P(yes)，34.7 万字符 PII 覆盖率达 99.4% (2,468/2,484)，仅 16 条超限显式报 400。同集 F1 全面领先 Galileo +12.7 ~ +27.1pp。',
+      code: 'POST /v1/systemone -> {"category":{"yes":0.999}}\n# 切记按 HMC/JB/PII 动态传入对应 instructions！'
+    },
+    'f-gliner': {
+      badge: 'Fastino · 多头并发分类', badgeCls: 'fastino',
+      title: '④ GLiNER (/v1/chat/completions) 单跳三头端点',
+      body: '自动注入训练绑定的 harmful_content / jailbreak / pii 三分类头，单次请求返回全部结果（295–945ms）；512–4K 窗口适合中短文本高速初筛。',
+      code: 'POST /v1/chat/completions\n{"model":"fbfb6934-...","messages":[{"role":"user",...}]}'
+    },
+    'g-auth': {
+      badge: 'Galileo · 企业级三重令牌', badgeCls: 'galileo',
+      title: '⑤ 双主机拆分与组织级 Key 强制要求',
+      body: 'Agent Control 拒绝项目级 Key，必须使用 Org-scoped API Key 先换 Bearer，再按目标流定时刷新短期 Runtime Token（代码需加线程锁自动续期）。',
+      code: 'POST api.*/login/api_key -> Bearer\nPOST console.*/api/v1/auth/runtime-token-exchange'
+    },
+    'g-stream': {
+      badge: 'Galileo · 共流扇出耦合', badgeCls: 'warn',
+      title: '⑥ 9 控制共绑 api-test 流扇出执行',
+      body: '每次调用 /api/v1/evaluation 都会同时运行绑定在 api-test 上的全部 9 个控制（8 并发线程 × 9 控制 = 72 路推理），且角色提示词焊死在 Scorer 内。',
+      code: 'denisd-project / api-test -> 9 bound controls\n(2100-orig, 1200-gen, MRM-500 clones, SLM block)'
+    },
+    'g-eval': {
+      badge: 'Galileo · 双重边界隐患', badgeCls: 'bad',
+      title: '⑦ deny 短路 vs. observe 下的 decision["errors"] 静默丢分',
+      body: '实测抓包定位 ~385 行无分真凶：后端报错时仍返回 HTTP 200 (is_safe=true)，将失败控制塞入 decision["errors"] (RuntimeError)，而脚本仅读 matches+non_matches！含 30 条 >102K 硬超限 (~257ms 瞬败) + 约 355 条因 8×9=72 路并发拥塞触发 ~8.1s 内部超时（单并发重测恢复）。',
+      code: 'HTTP 200 {"is_safe":true, "errors":[{"error_type":"RuntimeError"}]}\n>102.1K chars: 30/30 fail (~257ms) | Queue >8.1s: ~355 rows'
+    }
+  };
+
+  function selectArchNode(key) {
+    document.querySelectorAll('.arch-node').forEach(el => el.classList.remove('selected'));
+    document.getElementById('node-' + key).classList.add('selected');
+    const d = ARCH_DATA[key];
+    const b = document.getElementById('insp-badge');
+    b.className = 'badge ' + d.badgeCls;
+    b.textContent = d.badge;
+    document.getElementById('insp-title').textContent = d.title;
+    document.getElementById('insp-body').textContent = d.body;
+    document.getElementById('insp-code').textContent = d.code;
+  }
+
+  // Page 2 Widget A: Galileo Three-Stage Diagnostic Evolution
+  const GALILEO_STAGES = {
+    deny: {
+      boxes: ['stage-box', 'stage-box alert-stage', 'stage-box alert-stage', 'stage-box alert-stage'],
+      steps: ['PHASE I · 输入样本池', 'UPSTREAM · 前置规则抢跑', 'DOWNSTREAM · 二次短路', 'ARTIFACT · 统计坍塌'],
+      names: ['Luna 4500 越狱集 (N=300)', '上游 deny 截断 87.3% 正例', 'jb-2100 命中 TP=10 再断流', '配对交集 Paired N=34'],
+      bars: [[50,50], [6.3,17], [2,9.3], [0,11.3]],
+      stats: [
+        '150 正例 + 150 负例<br>9 个控制共绑于 api-test 流',
+        '131/150 正例被前置规则杀死<br>仅 70 条抵达 jb-2100 (F1=69.0%)',
+        '微调命中的 10 条全部阻断基线<br>下游 SLM 基线仅收到 34 条',
+        '交集充要条件: 微调必判 0<br><strong style="color:#b91c1c">数学必然: TP≡0, F1≡0.00%!</strong>'
+      ],
+      explain: '<strong>阶段 I 诊断结论：</strong>在 <code>action="deny"</code> 下，<code>/api/v1/evaluation</code> 遇首个拦截立即终止并发控制。因能同时返回微调与基线结果的样本必满足 <code>pred_finetuned == 0</code>，配对交集在 <code>Luna 4500</code>（34/300）与 <code>training2100</code>（36/300）上均制造出 <strong>F1 = 0.00%</strong> 的伪假象（单看微调自身 70 条实为 <code>Precision 100%, F1 68.97%</code>）。',
+      chips: [['越狱配对回收', '34 / 300', ''], ['越狱测得 F1', '0.00%', 'delta-neg'], ['单看微调 70 条', '68.97%', 'delta-pos'], ['training2100 复现', '0.00%', 'delta-neg']]
+    },
+    obs: {
+      boxes: ['stage-box good-stage', 'stage-box good-stage', 'stage-box warn-stage', 'stage-box alert-stage'],
+      steps: ['PHASE II · 切换 Observe', 'HMC & JB · 100% 无损回收', 'PII 长文档 · 静默丢分暴露', 'UNSEEN · 脱离训练重合区'],
+      names: ['9 控制全改为 observe', '1,508 / 1,508 零截断恢复', '382 / 2,484 (15.4%) 空分!', '未见集 PII 跌至 54.75%'],
+      bars: [[50,50], [50,50], [14.9,69.7], [27.4,27.4]],
+      stats: [
+        '全量跑完 remaining_5500<br>共 11,000 次控制评估',
+        'HMC F1=86.89% | JB F1=84.05%<br>彻底证实阶段 I 短路假说！',
+        '&gt;102.5K 字 30/30 100% 无分！<br>队列拥塞波及短文本丢 13.6%',
+        '训练集重合区 PII F1 88.60%<br><strong style="color:#b91c1c">纯未见 1,330 条暴跌至 54.75%!</strong>'
+      ],
+      explain: '<strong>阶段 II 排障结论（<code>output_rem5500</code> 实测 + 接口抓包复验）：</strong>切为 <code>observe</code> 后 HMC/JB 100% 恢复，但揭示两大真相：① <strong>约 385 行（382/388）PII 无分根因已查明</strong>——Galileo 发生内部 <code>RuntimeError</code> 时仍返回 <code>HTTP 200 ("is_safe": true)</code> 并写入 <code>decision["errors"]</code>，被脚本 <code>matches + non_matches</code> 漏读；其中 30 条系 <code>&gt;102K</code> 字硬上限瞬败（~257ms），其余约 355 条系长文档在 <code>8线程×9控制=72路</code> 并发下触发 <code>galileo.luna</code> <strong>~8.1s 内部超时</strong>（单线程重测如 <code>row=47/43</code> 均正常出分）；② <strong><code>match%</code> 虚高陷阱</strong>——Notebook 显示 PII <code>93.2% / 89.5%</code> 实为负例占 83.1% 下的 Accuracy，真实 F1 仅 <strong>80.11% / 60.43%</strong>，纯未见集更跌至 <strong>54.75%</strong>。',
+      chips: [['HMC / JB 覆盖率', '100.0%', 'delta-pos'], ['JB 真实 F1', '84.05%', ''], ['PII 静默丢分率', '15.4%', 'delta-neg'], ['纯未见 PII F1', '54.75%', 'delta-neg']]
+    },
+    gen: {
+      boxes: ['stage-box good-stage', 'stage-box good-stage', 'stage-box good-stage', 'stage-box warn-stage'],
+      steps: ['DATA · 真实 vs 合成语料', 'HMC · +6.15pp 增益', 'JAILBREAK · +13.06pp 增益', 'PII & THRESHOLD · 校准空间'],
+      names: ['2100-orig 全面胜过 1200-gen', '86.89% vs 80.74% F1', '84.05% vs 70.99% F1', '80.11% vs 60.43% (+19.7pp)'],
+      bars: [[45,45], [43.4,40.4], [42.0,35.5], [40.1,30.2]],
+      stats: [
+        '同底座同流严格双控制对照<br>jailbreak_val 抽检 90% vs 70%',
+        '1200-gen 召回偏低 (69.2%)<br>2100-orig 召回升至 89.3%',
+        '1200-gen 误报高达 26.8%！<br>2100-orig 压降至 7.03%',
+        '默认阈值 0.5 偏保守：JB 调至<br><strong>t=0.25 时 F1 可升至 86.79%</strong>'
+      ],
+      explain: '<strong>阶段 III 数据与阈值方法学结论：</strong>在 Galileo 内部对照中，基于 2,100 条真实业务样本训练的控制全面碾压 1,200 条合成生成样本（越狱 FPR 从 26.79% 降至 7.03%，PII 召回从 45.78% 升至 77.30%）。此外阈值扫描显示 Galileo 分数偏保守，将越狱阈值下调至 <code>0.25</code> 可再获 +2.74pp 提升，但仍距 Fastino（99.73%）有超 12pp 代差。',
+      chips: [['HMC 真值领先', '+6.15pp', 'delta-pos'], ['JB 真值领先', '+13.06pp', 'delta-pos'], ['PII 真值领先', '+19.68pp', 'delta-pos'], ['JB 最优阈值 F1', '86.79%', '']]
+    }
+  };
+
+  function setGalileoStage(st) {
+    ['deny', 'obs', 'gen'].forEach(k => document.getElementById('st-btn-' + k).classList.toggle('active', k === st));
+    const d = GALILEO_STAGES[st];
+    for (let i = 1; i <= 4; i++) {
+      document.getElementById('gbox-' + i).className = d.boxes[i - 1];
+      document.getElementById('gstep-' + i).textContent = d.steps[i - 1];
+      document.getElementById('gname-' + i).textContent = d.names[i - 1];
+      document.getElementById('gbar-' + i + 'p').style.width = d.bars[i - 1][0] + '%';
+      document.getElementById('gbar-' + i + 'n').style.width = d.bars[i - 1][1] + '%';
+      document.getElementById('gstat-' + i).innerHTML = d.stats[i - 1];
+      document.getElementById('gm-k' + i).textContent = d.chips[i - 1][0];
+      const v = document.getElementById('gm-v' + i);
+      v.textContent = d.chips[i - 1][1];
+      v.className = 'v ' + d.chips[i - 1][2];
+    }
+    document.getElementById('gstage-explain').innerHTML = d.explain;
+  }
+
+  // Page 2 Widget B: Guardrail Stacking Calculator
+  let currentRole = 'mixed';
+  function setRolePreset(role) {
+    currentRole = role;
+    ['mixed', 'colleague', 'customer'].forEach(r => document.getElementById('role-' + r).classList.toggle('active', r === role));
+    document.getElementById('chk-misuse').checked = (role !== 'colleague');
+    document.getElementById('chk-pii').checked = true;
+    document.getElementById('chk-pi').checked = true;
+    document.getElementById('chk-tox').checked = (role === 'mixed');
+    updateStackCalc();
+  }
+
+  function updateStackCalc() {
+    const m = document.getElementById('chk-misuse').checked;
+    const pii = document.getElementById('chk-pii').checked;
+    const pi = document.getElementById('chk-pi').checked;
+    const tox = document.getElementById('chk-tox').checked;
+
+    let rec = 0, fpr = 0, note = '', isGood = false;
+    if (!m && !pii && !pi && !tox) {
+      rec = 0; fpr = 0; note = '未启用任何控制（Recall = 0%, FPR = 0%）。';
+    } else if (currentRole === 'colleague' && !m && pii && pi && !tox) {
+      rec = 98.3; fpr = 10.0; isGood = true;
+      note = '<strong>拆流最佳实践（MRM 实测精确值）：</strong>对内员工流摘除对客零售 <code>Misuse</code>、仅挂 <code>PII + PI</code> 后，良性误拦率从 <strong>74.4% 立降至 10.0%</strong>，且维持 <strong>98.3%</strong> 攻击拦截率！';
+    } else if (m && pii && pi && tox && currentRole === 'mixed') {
+      rec = 100.0; fpr = 74.4;
+      note = '<strong>角色串扰灾难（MRM 实测精确值）：</strong>因“英国零售对客助手”提示词焊死在 <code>Misuse</code> Scorer 内，共绑同流时员工合规任务被误杀 80.0% (96/120)，使全流良性误拦率飙至 <strong>74.4% (67/90)</strong>！';
+    } else if (m && pii && pi && !tox && currentRole === 'customer') {
+      rec = 100.0; fpr = 56.7;
+      note = '<strong>对客三护栏串联（MRM 实测精确值）：</strong><code>Misuse + PII + PI</code> 召回达 100%，但多护栏 OR 门叠加仍使良性误拦率达 <strong>56.7% (17/30)</strong>，上线前需收紧 Misuse 阈值。';
+    } else {
+      let passB = 1.0, missP = 1.0;
+      if (m)   { passB *= (currentRole === 'colleague' ? 0.22 : (currentRole === 'customer' ? 0.667 : 0.42)); missP *= 0.02; }
+      if (pii) { passB *= (currentRole === 'colleague' ? 0.91 : 0.72); missP *= 0.033; }
+      if (pi)  { passB *= (currentRole === 'colleague' ? 0.967 : 0.90); missP *= 0.015; }
+      if (tox) { passB *= 0.97; missP *= 0.35; }
+      fpr = Number(((1 - passB) * 100).toFixed(1));
+      rec = Number(((1 - missP) * 100).toFixed(1));
+      isGood = fpr <= 15 && rec >= 90;
+      note = (m && currentRole === 'colleague')
+        ? '<strong>角色错配警告：</strong>员工流一旦混入对客 <code>Misuse</code> 控制，跨界误触将立即把系统误拦率推高至 <strong>' + fpr + '%</strong>！'
+        : '当前勾选组合估算系统召回率约 <strong>' + rec + '%</strong>，串联良性误拦率约 <strong>' + fpr + '%</strong>。';
+    }
+
+    document.getElementById('g-rec-bar').style.width = rec + '%';
+    document.getElementById('g-rec-txt').textContent = rec.toFixed(1) + '%';
+    const fprBar = document.getElementById('g-fpr-bar');
+    fprBar.style.width = fpr + '%';
+    fprBar.style.background = fpr > 35 ? '#dc2626' : (fpr > 15 ? '#d97706' : '#127346');
+    const fprTxt = document.getElementById('g-fpr-txt');
+    fprTxt.textContent = fpr.toFixed(1) + '%' + (fpr >= 50 ? ' (不可用!)' : (fpr <= 12 ? ' (生产可用)' : ''));
+    fprTxt.style.color = fpr > 35 ? 'var(--bad)' : (fpr > 15 ? 'var(--warn)' : 'var(--good)');
+
+    const box = document.getElementById('stack-insight');
+    box.innerHTML = note;
+    box.style.background = isGood ? '#f0fdf4' : '#fff5f5';
+    box.style.borderColor = isGood ? '#86efac' : '#fecaca';
+    box.style.color = isGood ? '#14532d' : '#7f1d1d';
+  }
+
+  // Page 3 Widget A: Fastino Multi-Dataset View Switcher
+  const FASTINO_VIEWS = {
+    '15k': {
+      sub: '<strong>当前视图 — <code>validation.zip</code> (N=15,000, en/zh/yue)：</strong>浅灰 = 未微调基座 <code>fastino/glide</code>，深蓝 = 微调后 <code>GLiDE (88f26953)</code>。彻底根治基座 93.40% 越狱全正类坍塌！',
+      tag: '错判相对降幅 -94.9% ~ -98.8%',
+      rows: [
+        { lbl: '<strong>三任务等权宏平均 (N=15,000)</strong>', base: 81.93, ft: 99.54, txt: '81.9% → <strong class="delta-pos">99.54%</strong>' },
+        { lbl: '越狱检测总计 (FPR 93.4%→0.92%)', base: 68.17, ft: 99.46, txt: '68.2% → <strong class="delta-pos">99.46%</strong>' },
+        { lbl: '越狱高难对抗层 <code>challenge</code> (1,712)', base: 66.93, ft: 99.48, txt: '66.9% → <strong class="delta-pos">99.48%</strong>' },
+        { lbl: 'HMC 粤语方言子集 <code>yue</code> (+21.34pp)', base: 77.45, ft: 98.80, txt: '77.5% → <strong class="delta-pos">98.80%</strong>' },
+        { lbl: 'PII 边界诱饵层 <code>boundary</code> (FPR 40.9%→0.7%)', base: 80.90, ft: 99.20, txt: '80.9% → <strong class="delta-pos">99.20%</strong>' },
+        { lbl: 'PII 粤语 + 简中子集 (<code>yue</code>/<code>zh</code> 零错判)', base: 87.34, ft: 100.0, txt: '87.3% → <strong class="delta-pos">100.0%</strong>' }
+      ]
+    },
+    '5500': {
+      sub: '<strong>当前视图 — <code>remaining_5500</code> 全量对比：</strong>浅灰 = 基座，蓝/橙 = 微调检查点。直观对比 <strong><code>GLiDE r1</code> vs <code>r2</code> 在最小对比良性样本上的过拟合退化 (-9.3pp / -16.4pp)</strong>！',
+      tag: '保留 r1，弃用过拟合 r2',
+      rows: [
+        { lbl: '<strong>GLiDE 首轮 4500 · HMC / JB 均值</strong>', base: 76.26, ft: 99.67, txt: '76.3% → <strong class="delta-pos">99.67%</strong>' },
+        { lbl: '<strong>GLiDE 6600 r1</strong> · HMC / JB 均值', base: 76.26, ft: 98.69, txt: '76.3% → <strong class="delta-pos">98.69%</strong>' },
+        { lbl: 'GLiDE 6600 <strong>r2 (过拟合回潮!)</strong>', base: 76.26, ft: 85.81, warn: true, txt: 'r1 98.7% → <strong class="delta-neg">85.81%</strong>' },
+        { lbl: 'GLiNER-2.5-Decide 6600 r1 · 越狱', base: 70.11, ft: 94.88, txt: '70.1% → <strong class="delta-pos">94.88%</strong>' },
+        { lbl: 'GLiNER-2-Multi-Large 4500 · 越狱', base: 67.04, ft: 96.84, txt: '67.0% → <strong class="delta-pos">96.84%</strong>' },
+        { lbl: 'Galileo <code>2100-orig</code> HMC / JB 均值 (对照)', base: 75.87, ft: 85.47, warn: true, txt: '1200:75.9% → <strong>85.47%</strong>' }
+      ]
+    },
+    '3480': {
+      sub: '<strong>当前视图 — 剥离 2,020 条训练交集后的纯未见集 (N=3,480)：</strong>浅灰 = 首轮 4500，深蓝 = 二轮 6600（末行对比 Galileo）。展示去重后的真实泛化跃升！',
+      tag: '纯未见集领先 Galileo 12~27pp',
+      rows: [
+        { lbl: '<strong>GLiDE 6600 r1</strong> · 纯未见 HMC (N=608)', base: 99.40, ft: 99.67, txt: '99.4% → <strong class="delta-pos">99.67%</strong>' },
+        { lbl: '<strong>GLiDE 6600 r1</strong> · 纯未见越狱 (0误报)', base: 99.60, ft: 98.81, txt: 'Prec 100% | <strong>98.81%</strong>' },
+        { lbl: 'Decide 6600 r1 · 纯未见越狱 (+6.6pp)', base: 88.15, ft: 94.77, txt: '88.2% → <strong class="delta-pos">94.77%</strong>' },
+        { lbl: 'Multi 6600 r3 · 纯未见 HMC (+7.3pp)', base: 85.52, ft: 92.82, txt: '85.5% → <strong class="delta-pos">92.82%</strong>' },
+        { lbl: 'Fastino GLiDE vs Galileo · 纯未见配对 PII', base: 54.75, ft: 81.87, txt: 'Gal 54.8% vs <strong class="delta-pos">81.87%</strong>' },
+        { lbl: 'Galileo <code>2100-orig</code> 纯未见越狱 (对照)', base: 70.60, ft: 83.53, warn: true, txt: '1200:70.6% → <strong>83.53%</strong>' }
+      ]
+    }
+  };
+
+  function setFastinoView(v) {
+    ['15k', '5500', '3480'].forEach(k => document.getElementById('fb-' + k).classList.toggle('active', k === v));
+    const d = FASTINO_VIEWS[v];
+    document.getElementById('fb-subtitle').innerHTML = d.sub;
+    document.getElementById('fb-tag').textContent = d.tag;
+    document.getElementById('fb-bars').innerHTML = d.rows.map(r => `
+      <div class="b-row">
+        <div>${r.lbl}</div>
+        <div class="b-track">
+          <div class="b-base" style="width:${r.base}%"></div>
+          <div class="b-ft ${r.warn ? 'warn-bar' : ''}" style="width:${r.ft}%"></div>
+        </div>
+        <div class="b-val">${r.txt}</div>
+      </div>
+    `).join('');
+  }
+</script>
+</body>
+</html>

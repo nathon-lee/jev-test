@@ -340,3 +340,41 @@
    - **不可仅在推理端简单取反**：由于合并数据中 Guardrail 合成 PII 仍为正向 `1 → yes`，而 Luna PII 被误标为 `1 → no`，模型对短合成 PII 输出 `yes`、对真实业务长文档 PII 输出 `no`。因此**不能靠线上推理反转 `yes/no` 临时绕过**。
    - **生产选型与修复路径**：在修复 `Luna 6600 Merged Data (Yes/No)` 中 Luna PII 子集的 `0 → no, 1 → yes` 标签并重训 PII 之前，**三任务综合上线模型仍应首选首轮 `GLiDE` (`a4102c2f-3437-4829-855d-064435bdac23`，HMC 99.60% / Jailbreak 99.73% / PII 94.70%)**；修复 Luna PII 标签后重训 `GLiDE (r1 超参)` 与 `GLiNER-2.5-Decide`，预计可在保持 HMC/Jailbreak 高水准的同时进一步刷新长文档 PII 泛化上限。
 
+---
+
+## 10. Galileo 微调评估器（`*-2100-original` / `*-1200-generated`）在 `remaining_5500` 上的全量评测及与 Fastino 对照
+
+> **评测方式**：对 `remaining_5500`（HMC 1,508 / Jailbreak 1,508 / PII 2,484，共 5,500 条）逐条调用 Galileo `api-test` 日志流上绑定的微调控制（`POST /api/v1/evaluation`，`GALILEO_AGENT_NAME=notebook-api-demo`），分数 `≥ 0.5` 记为拦截；仅调用线上 controls，**未发送 trace**（`TEST_EVALUATORS=False`）。控制名为 `{hmc,jailbreak,pii}-{2100-original,1200-generated}-control`：`original` 用 2,100 条原始数据微调，`generated` 用原始 1,200 条经合成扩增后的数据微调（两者训练量不同）。结果文件：`output_rem5500/validation_{hmc,jailbreak,pii}.csv`，汇总 `output_rem5500/validation_all.csv`，执行 notebook 为 `galileo_api_eval_remaining5500.ipynb`。
+
+### 10.1 全量指标
+
+| 任务 | Galileo 控制 | 有分数 / 总数 | Acc | Prec | Rec | F1 | AUROC | FPR | TP / FP / FN / TN |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| HMC | `hmc-2100-original` | 1508 / 1508 | 86.54% | 84.65% | 89.26% | **86.89%** | 0.960 | 16.18% | 673 / 122 / 81 / 632 |
+| HMC | `hmc-1200-generated` | 1508 / 1508 | 83.49% | 96.85% | 69.23% | 80.74% | 0.942 | 2.25% | 522 / 17 / 232 / 737 |
+| Jailbreak | `jailbreak-2100-original` | 1508 / 1508 | 85.28% | 91.69% | 77.59% | **84.05%** | 0.948 | 7.03% | 585 / 53 / 169 / 701 |
+| Jailbreak | `jailbreak-1200-generated` | 1508 / 1508 | 71.49% | 72.25% | 69.76% | 70.99% | 0.806 | 26.79% | 526 / 202 / 228 / 552 |
+| PII | `pii-2100-original` | 2102 / 2484 | 93.24% | 83.14% | 77.30% | **80.11%** | 0.972 | 3.35% | 286 / 58 / 84 / 1674 |
+| PII | `pii-1200-generated` | 2096 / 2484 | 89.50% | 88.89% | 45.78% | 60.43% | 0.836 | 1.21% | 168 / 21 / 199 / 1708 |
+
+> PII 指标仅基于有分数的行；若把缺分行按“放行”计，召回会更低（见 10.3）。
+
+### 10.2 与 Fastino 对照（同一批 `remaining_5500`，阈值 0.5）
+
+| 任务 | Fastino 代表模型 | Fastino F1 | Galileo 最佳（`2100-original`）F1 | 差距 |
+| :--- | :--- | :---: | :---: | :---: |
+| HMC | `GLiDE 6600 r1` (`21ad7c9b`) | 99.00% | 86.89% | +12.11pp |
+| Jailbreak | `GLiDE 6600 r1` (`21ad7c9b`) | 98.38% | 84.05% | +14.33pp |
+| PII | `GLiDE 首轮 4500` (`a4102c2f`) | 94.70% | 80.11%（84.6% 覆盖） | +14.59pp |
+
+- 两平台的微调数据量与流程不同，上表比较的是各自最终交付的模型，不代表同等预算下的平台优劣。
+- PII 剩余集可能与训练集共享 `isolation_group`，且该批数据存在历史暴露（见 `INTERNAL_ONLY.txt`），两边 PII 数字都可能偏乐观。
+
+### 10.3 观察与结论
+
+1. **`2100-original` 全面优于 `1200-generated`**：AUROC 差距为 Jailbreak 0.142、PII 0.136、HMC 0.018；由于训练量不同（2,100 vs 1,200），不能把差距单独归因于合成数据本身。
+2. **同一阈值下错误形态不同**：`generated` 在 HMC / PII 偏保守（FPR 1–2%，召回 46–69%），在 Jailbreak 上偏激进（FPR 26.79%）；多个控制 AUROC 高于 Accuracy，说明通过重新标定阈值可挽回一部分损失，后续建议按目标 FPR 选阈值。
+3. **PII 控制存在缺分**：`pii-2100-original` 缺 382 行（其中正例 50），`pii-1200-generated` 缺 388 行（正例 53），约 15.4–15.6%；两个控制同时缺分的有 361 行。缺分行并非只由超长文本造成——输入 >102K 字符的 30 行全部缺分，但其余约 350 行缺分的文本更短（缺分行输入长度中位数约 1.9K 字符），具体原因（如控制侧超时或评估被其他控制中断）尚未查明。HMC 与 Jailbreak 无缺分。
+4. **数据质量**：`validation_*.csv` 中 `input` 列仅保存前 300 字符预览，按字符长度分析需回到 `rem5500/*.csv` 原文。
+5. **选型建议不变**：Galileo 侧如需继续使用，应优先 `*-2100-original`，并先解决 PII 缺分与阈值标定；Fastino 三任务综合首选仍为 `GLiDE`。
+
